@@ -41,23 +41,44 @@ npm rebuild sqlite3
 
 ### Variabile de mediu (`.env`)
 
-| Variabilă    | Implicit      | Rol                                                          |
-| ------------ | ------------- | ------------------------------------------------------------ |
-| `NODE_ENV`   | `development` | `development`, `test` sau `production`                       |
-| `PORT`       | `3000`        | Portul serverului HTTP                                       |
-| `DB_STORAGE` | `app.sqlite`  | Fișierul SQLite, relativ la `server/`; în teste e în memorie |
+| Variabilă       | Implicit                | Rol                                                          |
+| --------------- | ----------------------- | ------------------------------------------------------------ |
+| `NODE_ENV`      | `development`           | `development`, `test` sau `production`                       |
+| `PORT`          | `3000`                  | Portul serverului HTTP                                       |
+| `DB_STORAGE`    | `app.sqlite`            | Fișierul SQLite, relativ la `server/`; în teste e în memorie |
+| `JWT_SECRET`    | — (obligatoriu)         | Secretul sesiunilor, minimum 32 de caractere                 |
+| `SESSION_HOURS` | `8`                     | Durata unei sesiuni, în ore                                  |
+| `BCRYPT_ROUNDS` | `12`                    | Costul bcrypt (10–15); în teste e 4                          |
+| `CLIENT_ORIGIN` | `http://localhost:5173` | Frontendul căruia CORS îi permite cereri cu cookie           |
+| `SEED_PASSWORD` | —                       | Parola conturilor de test create de `npm run db:seed`        |
 
 `.env` nu se urcă pe git. Pentru valori noi se actualizează `.env.example`.
+
+Un secret nou pentru `JWT_SECRET` se generează cu:
+
+```bash
+node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
+```
 
 ### Baza de date
 
 ```bash
 npm run db:migrate        # rulează migrările din server/migrations/
 npm run db:migrate:undo   # anulează ultima migrare
+npm run db:seed           # creează conturile de test (se poate rula de mai multe ori)
+npm run db:seed:undo      # șterge datele create de seed
 ```
 
-Migrările sunt module ES (`export async function up/down`) și rulează în ordinea
+Migrările și seed-urile sunt module ES (`export async function up/down`) și rulează în ordinea
 timestamp-ului din nume. Ordinea cerută de cheile străine este în `docs/architecture.md`.
+
+Conturi de test create de `npm run db:seed`, toate cu parola din `SEED_PASSWORD`:
+
+| Email               | Rol       |
+| ------------------- | --------- |
+| `admin@example.com` | `admin`   |
+| `ana@example.com`   | `analyst` |
+| `bob@example.com`   | `analyst` |
 
 ### Rulare
 
@@ -89,16 +110,49 @@ Excluderile din coverage sunt documentate în `server/vitest.config.js`.
 ```
 server/
   migrations/              migrările Sequelize
+  seeders/                 datele de test (sequelize-cli)
   src/
     app.js                 creează aplicația Express (fără să pornească serverul)
     server.js              pornește serverul HTTP
     config/                variabile de mediu și conexiunea la baza de date
-    middleware/            middleware comun (formatul de eroare)
-    modules/<zona>/        câte un folder pentru fiecare zonă (auth, datasets, analyses...)
-    utils/                 AppError și alte utilitare comune
+    middleware/            middleware comun: erori, autentificare, validare
+    modules/<zona>/        câte un folder pentru fiecare zonă (auth, users, datasets, analyses...)
+    utils/                 AppError, verificarea proprietarului
   tests/<zona>/            testele fiecărei zone
+  tests/helpers/           helperi comuni pentru teste (schemă, utilizatori autentificați)
 ```
 
 Un modul nou își înregistrează rutele printr-un singur rând în `src/app.js`. Erorile se aruncă
 cu `new AppError(cod, mesaj, details)`; middleware-ul de erori le transformă în formatul comun
 din `docs/architecture.md`.
+
+### Autentificare și drepturi în rutele unui modul
+
+```js
+import { requireAuth, requireRole } from '../../middleware/auth.js';
+import { validate } from '../../middleware/validate.js';
+import { assertOwnerOrAdmin } from '../../utils/ownership.js';
+
+router.get('/', requireAuth, handler); // orice utilizator autentificat
+router.post('/', requireAuth, requireRole('admin'), validate(schema), handler); // doar admin
+
+// în serviciu, după ce resursa a fost încărcată:
+assertOwnerOrAdmin(req.user, resource.ownerId); // 403 dacă nu e proprietar sau admin
+```
+
+`req.user` are forma `{ id, email, role }` și e citit din baza de date la fiecare cerere.
+Detaliile despre sesiune, CORS și erori sunt în `docs/security.md`.
+
+### Teste de integrare cu autentificare
+
+```js
+import { createUser, loginAs } from '../helpers/auth.js';
+import { migrateDown, migrateUp } from '../helpers/database.js';
+
+beforeAll(migrateUp); // schema reală, din toate migrările, în baza din memorie
+afterAll(migrateDown);
+
+const admin = await createUser('admin@example.com', 'admin');
+const agent = await loginAs(createApp(), admin); // agent Supertest cu cookie de sesiune
+await agent.get('/api/users');
+```
