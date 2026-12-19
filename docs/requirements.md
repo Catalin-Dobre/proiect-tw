@@ -150,8 +150,9 @@ Toate răspunsurile de eroare folosesc formatul comun din `architecture.md`
 
 **Criterii de acceptare**
 
-- **F5.1** Înregistrarea creează întotdeauna un cont `analyst`, chiar dacă cererea trimite alt
-  rol. Răspuns 201 cu `id`, `email`, `role`, `createdAt`, fără parolă sau hash.
+- **F5.1** Înregistrarea creează întotdeauna un cont `analyst`. Cererea nu poate alege rolul: un
+  câmp `role` (ca orice câmp necunoscut) → 400, fără să se creeze contul. Răspuns 201 cu `id`,
+  `email`, `role`, `createdAt`, fără parolă sau hash.
 - **F5.2** Emailul trebuie să aibă format valid și este unic fără a ține cont de majuscule →
   409 la duplicat.
 - **F5.3** Parola are cel puțin 8 caractere și cel mult 72 de octeți în UTF-8 (limita bcrypt;

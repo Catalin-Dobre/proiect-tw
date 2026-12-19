@@ -9,9 +9,9 @@ inspecție, defect/limitare sau verificare, remediere, rezultat).
 > De completat de Alexandru (sarcina comună din împărțirea muncii). Fiecare membru își trece mai
 > jos instrumentele și modul de lucru.
 
-| Membru  | Instrument                      | Folosit pentru                                              |
-| ------- | ------------------------------- | ----------------------------------------------------------- |
-| Catalin | Claude Code (model Claude Opus) | Scheletul backend, configurarea uneltelor, testele inițiale |
+| Membru  | Instrument                      | Folosit pentru                                                            |
+| ------- | ------------------------------- | ------------------------------------------------------------------------- |
+| Catalin | Claude Code (model Claude Opus) | Scheletul backend, autentificarea și rolurile, testele și verificarea lor |
 
 Mod de lucru: agentul propune modificările pe un branch separat; fiecare membru inspectează
 diferențele, rulează testele și comenzile, apoi integrează prin pull request revizuit de un
@@ -19,40 +19,51 @@ coleg.
 
 ## Cazuri tehnice individuale
 
-### Catalin: migrările `sequelize-cli` într-un proiect cu module ES, pe Node 26
+### Catalin: autentificarea trecea toate testele, dar nu ascundea ce conturi există
 
-**Cerință.** Scheletul executabil al backendului (M1) trebuie să ruleze migrările cu
-`sequelize-cli`, din folderul `server/migrations/`, în stack-ul impus: JavaScript cu module ES
-(`"type": "module"` în `package.json`) și Node.js 26 LTS.
+**Cerință.** Autentificarea din M2 (`docs/requirements.md`, F5.4): la login, un email
+inexistent și o parolă greșită trebuie să primească același răspuns, ca un atacator să nu poată
+afla ce adrese au cont. Parolele se salvează cu bcrypt, cu cost 12.
 
-**Intervenția agentului.** Agentul a generat scheletul: aplicația Express, conexiunea
-Sequelize, middleware-ul de erori, migrarea `users` și testele. Pentru `sequelize-cli` a scris
-fișierul de configurare `.sequelizerc` în stil CommonJS (`const path = require('node:path')`,
-`module.exports = { ... }`), forma din documentația `sequelize-cli`.
+**Intervenția agentului.** Agentul a scris modulul de autentificare (înregistrare, login,
+logout, `/me`, JWT în cookie `httpOnly`, `requireAuth`, `requireRole`, gestionarea
+rolurilor) și 61 de teste de unitate și integrare. Pentru F5.4, codul făcea și pentru un email
+inexistent o comparație bcrypt cu un hash fictiv, iar testul verifica faptul că cele două
+răspunsuri 401 sunt identice. Toate testele treceau din prima.
 
-**Inspecție și verificare.** Toate testele automate treceau, inclusiv cel al migrării, dar
-acel test apelează funcțiile `up`/`down` direct, fără `sequelize-cli`. Am cerut și rularea
-reală a comenzilor din README (`npm run db:migrate`, apoi `db:migrate:undo` și din nou
-`db:migrate`), plus o instalare pe o copie curată a proiectului, ca la un coleg care clonează
-repozitoriul.
+**Inspecție și verificare.** Pentru că totul trecea din prima, am verificat dacă testele chiar
+prind greșelile: am stricat pe rând câte o regulă din cod (testare prin mutații) și am urmărit
+dacă pică vreun test. Am stricat trei reguli:
 
-**Defect găsit.** `npm run db:migrate` a eșuat cu
-`ReferenceError: require is not defined in ES module scope`. Cauza: `.sequelizerc` nu are
-extensie, iar într-un pachet cu `"type": "module"` Node 26 tratează un astfel de fișier ca
-modul ES, chiar dacă `sequelize-cli` îl încarcă cu `require()`. Testele nu puteau prinde
-problema, pentru că nu treceau prin `sequelize-cli`.
+- limita de 72 de octeți a parolei;
+- citirea rolului din baza de date la fiecare cerere;
+- comparația bcrypt făcută pentru emailurile inexistente.
 
-**Remediere.** `.sequelizerc` a fost rescris ca modul ES (`import path from 'node:path'`),
-cu exportul numit `'module.exports'` (`export { options as 'module.exports' }`). Prin acest
-export, `require()` primește direct obiectul de configurare. Prettier a primit o regulă ca să
-știe cum să citească fișierul fără extensie.
+**Defect găsit.** Primele două mutații au fost prinse de teste, a treia nu: fără comparația
+fictivă, toate cele 61 de teste treceau în continuare. Testul compara doar conținutul
+răspunsurilor, nu și durata lor. Am măsurat diferența: la costul 12, o comparație bcrypt durează
+~206 ms. Fără ea, un email inexistent ar fi primit răspuns aproape instant, iar unul existent
+după ~200 ms, deci lista de conturi s-ar fi putut afla doar din timpii de răspuns. Un test pe
+durată nu ar fi ajutat: în teste costul e 4 (~1 ms), ca să ruleze repede, iar diferența se
+pierde în zgomot.
 
-**Rezultat.** Migrarea rulează și se anulează corect prin `sequelize-cli`; tabela `users`
-este creată cu constrângerile din `docs/architecture.md`. Pe copia curată, `npm ci`, testele
-(14/14) și migrarea au mers fără pași manuali. Aceeași verificare a arătat că aprobarea
-scriptului de instalare al `sqlite3` (cerută de npm 11) se salvează în `package.json`
-(`allowScripts`), deci colegii nu mai trebuie s-o facă manual.
+Tot la verificare am confirmat că `bcryptjs` folosește doar primii 72 de octeți ai parolei,
+fără eroare: parola `'a' × 72 + 'XYZ'` era acceptată pentru hash-ul lui `'a' × 72`. Asta
+justifică limita de 72 de octeți la înregistrare și respingerea parolelor mai lungi la login.
 
-**Ce am învățat.** Testele care apelează direct o funcție nu verifică și felul în care o
-încarcă unealta reală. Comenzile documentate în README trebuie rulate efectiv înainte de
-predare.
+**Remediere.** Am adăugat un test care verifică direct comportamentul, nu durata: pe fiecare
+cale de login (parolă corectă, parolă greșită, email inexistent, parolă peste 72 de octeți)
+se face **exact o** comparație bcrypt (`vi.spyOn(bcrypt, 'compare')`).
+
+**Rezultat.**
+
+- Mutația care scotea comparația fictivă este acum prinsă de două teste.
+- Pe serverul real, cu costul 12, un login eșuat durează în medie 222 ms pentru un email
+  existent și 219 ms pentru unul inexistent, deci durata nu mai arată ce conturi există.
+- Suita a ajuns la 65 de teste. Acoperirea pe modulul de autentificare e de 98% pe instrucțiuni
+  și 87% pe ramuri.
+- Regula și motivul ei sunt documentate în `docs/security.md`.
+
+**Ce am învățat.** Un test verde nu înseamnă că regula e protejată. Dacă scot regula din cod și
+testele trec în continuare, ele nu o verifică. La cerințele de securitate trebuie testat și
+ce face codul (aici, numărul de comparații bcrypt), nu doar ce răspunde.
