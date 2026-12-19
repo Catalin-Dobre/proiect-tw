@@ -161,3 +161,6 @@ vite.config.ts.timestamp-*
 *.sqlite-journal
 *.sqlite-wal
 *.sqlite-shm
+
+# Local AI assistant instructions (kept only locally)
+CLAUDE.md
