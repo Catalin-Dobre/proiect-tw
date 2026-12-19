@@ -102,8 +102,10 @@ npm run format:check   # verifică formatarea fără să modifice fișierele
 ```
 
 Testele folosesc o bază de date SQLite în memorie, deci nu ating `app.sqlite`.
-Raportul de coverage apare în terminal și în `server/coverage/index.html`.
-Excluderile din coverage sunt documentate în `server/vitest.config.js`.
+Raportul de coverage apare în terminal și în `server/coverage/index.html`. Pragurile (70%
+statement, 60% branch), excluderile, rezultatele și zonele insuficient testate sunt în
+`docs/coverage.md`. Dacă acoperirea unei zone verificate scade sub prag, `npm run coverage` se
+termină cu eroare.
 
 ### Organizarea codului
 
