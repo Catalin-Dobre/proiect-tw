@@ -1,0 +1,14 @@
+// Căile folosite de sequelize-cli. Migrările stau în server/migrations/ (folderul implicit).
+//
+// Pachetul are "type": "module", deci Node tratează acest fișier ca modul ES.
+// sequelize-cli îl citește cu require(); exportul numit 'module.exports' îi dă obiectul direct.
+import path from 'node:path';
+
+const options = {
+  config: path.resolve('src', 'config', 'sequelize-cli.js'),
+  'migrations-path': path.resolve('migrations'),
+  'seeders-path': path.resolve('seeders'),
+  'models-path': path.resolve('src', 'models'),
+};
+
+export { options as 'module.exports' };
