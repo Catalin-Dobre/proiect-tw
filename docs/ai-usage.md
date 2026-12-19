@@ -6,7 +6,7 @@ inspecție, defect/limitare sau verificare, remediere, rezultat).
 
 ## Rezumatul instrumentelor folosite de echipă
 
-> De completat de Green (sarcina comună din împărțirea muncii). Fiecare membru își trece mai
+> De completat de Alexandru (sarcina comună din împărțirea muncii). Fiecare membru își trece mai
 > jos instrumentele și modul de lucru.
 
 | Membru  | Instrument                      | Folosit pentru                                              |
