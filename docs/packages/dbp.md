@@ -1,6 +1,6 @@
 # DBP: interogări și volum de date
 
-Status: M1, alternative și plan de măsurare. Rezultatele oficiale se adaugă la M2, din aplicația reală.
+Status: M2, măsurat pe aplicația reală. Rezultatele sunt în secțiunea [Rezultate M2](#rezultate-m2), iar decizia în [ADR 0001](../adr/0001-dbp-indexuri-acoperitoare-si-paginare-cu-cursor.md).
 
 ## Problema
 
@@ -112,6 +112,49 @@ Comparăm doar rezultate obținute pe același calculator. Comportamentul cu 20 
 - Parcurgerea tuturor paginilor întoarce exact înregistrările așteptate, o singură dată, pentru fiecare sortare, inclusiv cu multe valori egale.
 - Agregările sunt corecte pe un set mic, calculat manual.
 - Exportul a 100.000 de rânduri nu crește memoria proporțional cu numărul de rânduri.
+
+## Rezultate M2
+
+Rulare: `cd server && node --expose-gc scripts/bench/dbp.js`. Scriptul recreează baza de la zero, deci rezultatele se pot reproduce. Raportul complet, cu planurile de execuție, este în [`server/scripts/bench/results/dbp-latest.md`](../../server/scripts/bench/results/dbp-latest.md).
+
+Mediu: AMD Ryzen 5 7535HS (12 fire), 15 GB RAM, Windows 11, Node.js 26.13.0, SQLite 3.52.0. Timpii includ tot drumul din serviciul aplicației (verificarea setului de date, Sequelize, construirea răspunsului), nu doar SQL-ul. Fiecare interogare: 5 rulări de încălzire, apoi 30 măsurate.
+
+| Interogare | Fără indexuri (p50 / p95) | Cu indexuri (p50 / p95) | Plan cu indexuri |
+|---|---:|---:|---|
+| Q1 prima pagină | 15,0 / 17,6 ms | 1,0 / 1,1 ms | `SEARCH ... USING INDEX idx_records_dataset_date` |
+| Q2 regiune + perioadă | 15,9 / 23,5 ms | 1,1 / 1,6 ms | `SEARCH ... USING INDEX idx_records_dataset_region_date` |
+| Q3 după 90.000 de rânduri, cursor | 20,8 / 29,7 ms | 1,0 / 1,4 ms | `SEARCH ... USING INDEX idx_records_dataset_date (datasetId=? AND date<?)` |
+| Q4 sortare după cantitate | 19,4 / 22,4 ms | 16,3 / 24,1 ms | index pentru `datasetId` + `USE TEMP B-TREE FOR ORDER BY` |
+| Q5 valoare pe lună | 60,8 / 77,7 ms | 47,0 / 59,9 ms | `USING COVERING INDEX` + `USE TEMP B-TREE FOR GROUP BY` |
+| Q6 valoare pe regiune | 48,4 / 53,0 ms | 16,0 / 21,2 ms | `USING COVERING INDEX idx_records_dataset_region_date` |
+
+| | Fără indexuri | Cu indexuri |
+|---|---:|---:|
+| Dimensiunea bazei | 6,8 MB | 19,9 MB |
+| Seed (120.000 de rânduri) | ~1,5 s | — |
+| Crearea indexurilor | — | ~0,5 s |
+
+Exportul (citire în loturi de 1.000 + formatare CSV) reține cel mult **0,19 MB** la 20.000 de rânduri și **0,27 MB** la 100.000, deci memoria nu crește cu numărul de rânduri. Exportul complet al setului principal (6,8 MB de CSV) durează sub 1 s.
+
+### Criteriile de acceptare
+
+| Criteriu | Rezultat | Dovadă |
+|---|---|---|
+| Q1, Q2, Q3 folosesc un index, fără `USE TEMP B-TREE FOR ORDER BY` | ✅ | planurile de mai sus, verificate automat de script |
+| Q5, Q6 folosesc un index acoperitor și nu sunt mai lente | ✅ | idem |
+| Paginarea întoarce fiecare rând exact o dată, la orice sortare, cu multe valori egale | ✅ | `server/tests/datasets/records.api.test.js`: 24 de combinații sortare × filtre, comparate cu ordinea calculată independent |
+| Agregările sunt corecte pe un set mic, calculat manual | ✅ | `server/tests/datasets/aggregate.api.test.js` |
+| Exportul nu crește memoria proporțional | ✅ | scriptul, verificat automat |
+
+Scriptul iese cu cod 1 dacă un criteriu automat nu este îndeplinit. Verificarea a fost încercată și invers: cu un export modificat temporar să citească totul dintr-o bucată, memoria reținută a urcat la 25 MB la 100.000 de rânduri, iar criteriul a picat.
+
+### Ce arată
+
+- **Listarea (Q1–Q3) devine de 14–21 de ori mai rapidă** și nu mai sortează rândurile, pentru că indexul le dă deja în ordinea cerută. Pagina de după 90.000 de rânduri costă cât prima: cursorul pornește direct de la ultimul rând văzut. Cu indexuri, ~1 ms este mai ales costul aplicației (două interogări, Sequelize), nu al SQL-ului.
+- **Q4 rămâne aproape la fel (~16 ms)**, pentru că niciun index nu începe cu `quantity`. Este cu mult sub obiectivul de 500 ms, deci, cum am propus la M1, nu adăugăm un index dedicat. Fiecare index în plus mărește fișierul și încetinește inserarea.
+- **Q6 devine de 3 ori mai rapidă**: indexul acoperitor pe regiune dă rândurile deja grupate, deci nu mai e nevoie de o sortare temporară.
+- **Q5 câștigă puțin (~1,3×).** Gruparea se face după o expresie, `substr(date, 1, 7)`, deci SQLite tot construiește un B-tree temporar pentru grupuri. Timpul vine din agregarea celor 100.000 de rânduri, nu din citirea lor. Am verificat două variante: `ANALYZE` nu schimbă planul, iar indexul pe dată, forțat cu `INDEXED BY`, dă același timp (~41 ms). La 47 ms, Q5 rămâne mult sub obiectivul de 1 s, deci nu justifică o coloană calculată pentru lună sau totaluri precalculate.
+- **Prețul:** baza ocupă de circa 3 ori mai mult (6,8 → 19,9 MB), iar crearea indexurilor durează ~0,5 s, la fel ca în experimentul de la M1.
 
 ## Limite
 
