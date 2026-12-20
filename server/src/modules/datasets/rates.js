@@ -1,20 +1,10 @@
 import { AppError } from '../../utils/AppError.js';
+import * as ratesService from '../integrations/ratesService.js';
 
 // Legătura exportului cu serviciul de cursuri al modulului integrations (Alexandru).
 // Un modul folosește alt modul doar prin serviciul lui (docs/architecture.md).
-//
-// Serviciul nu e încă în main, deci se încarcă la nevoie: până apare, un export în altă monedă
-// răspunde 502. După ce intră în main, importul dinamic se poate înlocui cu unul static:
-//   import { convertCents, getRate } from '../integrations/ratesService.js';
 export async function loadRatesService() {
-  try {
-    return await import('../integrations/ratesService.js');
-  } catch (error) {
-    if (error?.code === 'ERR_MODULE_NOT_FOUND' && String(error.message).includes('ratesService')) {
-      return null;
-    }
-    throw error;
-  }
+  return ratesService;
 }
 
 /**
