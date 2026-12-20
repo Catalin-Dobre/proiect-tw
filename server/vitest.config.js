@@ -26,14 +26,17 @@ export default defineConfig({
         'src/config/sequelize-cli.js',
         'src/modules/integrations/simulatorServer.js',
       ],
-      // Pragurile se verifică acum pe codul comun și pe modulele care au testele în main.
-      // Pentru tot backendul (cheile statements/branches de la rădăcină) se activează la M3,
-      // după ce toate modulele au testele integrate (docs/coverage.md).
+      // Pragul se verifică pe tot backendul și, separat, pe fiecare zonă, ca un modul slab
+      // testat să nu fie ascuns de media celorlalte (docs/coverage.md).
       thresholds: {
+        ...THRESHOLDS,
         'src/{config,middleware,utils}/**': THRESHOLDS,
         'src/app.js': THRESHOLDS,
         'src/modules/{auth,users,health}/**': THRESHOLDS,
-        'src/modules/{analyses,integrations}/**': THRESHOLDS,
+        'src/modules/analyses/**': THRESHOLDS,
+        'src/modules/datasets/**': THRESHOLDS,
+        'src/modules/integrations/**': THRESHOLDS,
+        'src/seed/**': THRESHOLDS,
       },
     },
   },
