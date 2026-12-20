@@ -6,17 +6,23 @@ inspecție, defect/limitare sau verificare, remediere, rezultat).
 
 ## Rezumatul instrumentelor folosite de echipă
 
-> De completat de Alexandru (sarcina comună din împărțirea muncii). Fiecare membru își trece mai
-> jos instrumentele și modul de lucru.
-
-| Membru  | Instrument                      | Folosit pentru                                                                      |
-| ------- | ------------------------------- | ----------------------------------------------------------------------------------- |
-| Catalin | Claude Code (model Claude Opus) | Scheletul backend, autentificarea și rolurile, testele și verificarea lor           |
-| Vali    | Claude Code (model Claude Opus) | Seed-ul, API-ul pentru seturi de date, benchmark-ul DBP, testele și verificarea lor |
+| Membru    | Instrument                        | Folosit pentru                                                                      |
+| --------- | --------------------------------- | ----------------------------------------------------------------------------------- |
+| Catalin   | Claude Code (model Claude Opus)   | Scheletul backend, autentificarea și rolurile, testele și verificarea lor           |
+| Vali      | Claude Code (model Claude Opus)   | Seed-ul, API-ul pentru seturi de date, benchmark-ul DBP, testele și verificarea lor |
+| Alexandru | Claude Code (model Claude Opus)   | Analize, stări, integrare externă, teste, documente                                 |
 
 Mod de lucru: agentul propune modificările pe un branch separat; fiecare membru inspectează
 diferențele, rulează testele și comenzile, apoi integrează prin pull request revizuit de un
 coleg.
+
+Reguli comune pentru tot grupul: toți trei am lucrat cu `CLAUDE.md` din repozitoriu, care
+impune zonele fiecăruia (fiecare modifică doar fișierele zonei lui și descrie schimbările
+necesare în fișierele celorlalți), schimbările de schemă și de contract doar prin
+`docs/architecture.md`, nicio parolă sau cheie în cod sau în răspunsuri, și rularea testelor
+înainte ca o sarcină să fie considerată gata. Toți trei am folosit Claude Code. Fiecare student a verificat el însuși ce a produs
+agentul, rulând comenzile și testele (`npm install`, `npm test`, `npm run dev`), și a cerut
+explicații despre cod, ca să poată justifica fiecare parte la susținere.
 
 ## Cazuri tehnice individuale
 
@@ -104,3 +110,50 @@ testul pică, așa cum trebuie. Am verificat și pe serverul pornit: exportul co
 fi greșit. Cel mai simplu mod de a afla asta e să stric codul intenționat și să văd ce se
 întâmplă. Am mai întâlnit aceeași problemă la un test pentru exportul în altă monedă, care trecea
 dintr-un motiv greșit, și l-am corectat la fel.
+
+### Alexandru: un test de concurență care nu putea trece pe baza de date din teste
+
+**Cerință.** Un dublu-click pe „Publică” sau două cereri simultane pe aceeași analiză nu
+trebuie să producă două tranziții. Regula din `docs/architecture.md`: dacă `version` nu mai
+este cea curentă, răspunsul este 409. Serviciul trebuie să garanteze asta, iar un test
+automat trebuie să o dovedească.
+
+**Intervenția agentului.** Agentul a scris serviciul pentru tranziții (`analysisService.js`):
+citește analiza, verifică regulile, apoi, într-o tranzacție, face
+`UPDATE analyses SET status, version = version + 1 WHERE id AND version AND status`
+și adaugă rândul în `analysis_transitions`. Dacă `UPDATE` nu modifică niciun rând, cererea a
+pierdut cursa și primește 409. Pentru verificare a scris testul „două cereri trimise deodată
+cu aceeași versiune: doar una reușește”: cu `Promise.allSettled`, o cerere `publish` și una
+`reject` pe aceeași analiză, așteptând exact un succes.
+
+**Inspecție și verificare.** Din 69 de teste ale serviciului, 68 treceau. Testul de
+concurență a eșuat, dar nu cu 409 la una dintre cereri: **ambele** cereri au eșuat, cu
+`SQLITE_ERROR: cannot commit - no transaction is active`, iar aserțiunea a văzut zero
+succese în loc de unul. Testul secvențial echivalent (a doua cerere, cu versiunea veche,
+trimisă după prima) trecea, deci logica serviciului era corectă. Am căutat cauza în
+configurarea testelor.
+
+**Defect găsit.** Baza de date din teste este SQLite în memorie, iar Sequelize folosește
+pentru ea o singură conexiune, comună tuturor cererilor. Două tranzacții gestionate care
+rulează deodată se amestecă pe aceeași conexiune: una închide tranzacția celeilalte. Eroarea
+nu venea din codul aplicației, ci din modul în care era scris testul. Cu această bază de
+date, un test cu cereri cu adevărat paralele nu poate verifica nimic.
+
+**Remediere.** Un test care ar fi trecut fără să dovedească nimic (de exemplu rulând doar
+una dintre cereri) nu ar fi ajutat. Testul a fost înlocuit cu patru teste deterministe care simulează cursa: serviciul primește o copie veche a rândului (la
+citire), iar între citire și scriere analiza este modificată de „cealaltă cerere”. Sunt
+acoperite tranziția, editarea, editarea după trimitere și ștergerea. În fiecare caz,
+pierzătorul primește 409, iar baza de date rămâne cum a lăsat-o câștigătorul (starea, numele,
+rândul analizei, iar la tranziție și istoricul).
+
+**Rezultat.** Suita are 72 de teste de serviciu, toate trec, iar regula „doar una reușește”
+este verificată pe fiecare operație care o folosește. Limita este documentată în
+`docs/testing.md`: concurența reală, cu cereri paralele pe un fișier SQLite, nu este acoperită
+de testele din memorie; se verifică la testul de încărcare din M3 (scenariul „dublu-click pe
+o tranziție, 20 de utilizatori”, din `docs/capacity.md`).
+
+**Ce am învățat.** Când un test eșuează, primul pas este să stabilești dacă greșește codul sau
+testul. Un test pentru concurență trebuie să ruleze pe un mediu care chiar permite
+concurență, altfel îl rescriem pentru ce poate dovedi mediul și spunem deschis ce a rămas
+neverificat. Încrederea în regulă vine din garanția bazei de date (actualizarea condiționată
+atomică), iar testele dovedesc ce se întâmplă când cursa este pierdută.
