@@ -7,7 +7,7 @@ Proiect Tehnologii Web - Analiză interactivă de date
 | Folder    | Conținut                                            |
 | --------- | --------------------------------------------------- |
 | `server/` | API-ul REST: Node.js + Express + Sequelize + SQLite |
-| `client/` | Interfața SPA: React + Vite (urmează)               |
+| `client/` | Interfața SPA: React + Vite (schelet, vezi `client/README.md`) |
 | `docs/`   | Cerințe, arhitectură, ADR-uri, teste, capacitate    |
 
 ## Cerințe
@@ -51,6 +51,10 @@ npm rebuild sqlite3
 | `BCRYPT_ROUNDS` | `12`                    | Costul bcrypt (10–15); în teste e 4                          |
 | `CLIENT_ORIGIN` | `http://localhost:5173` | Frontendul căruia CORS îi permite cereri cu cookie           |
 | `SEED_PASSWORD` | —                       | Parola conturilor de test create de `npm run db:seed`        |
+| `RATES_API_URL` | `https://api.frankfurter.dev` | Serviciul de cursuri valutare; fără internet, simulatorul local (`http://localhost:4010`) |
+| `RATES_TIMEOUT_MS` | `3000` | Cât așteptăm un răspuns de la serviciul de cursuri, per încercare (50–30000) |
+| `RATES_RETRIES` | `2` | Reîncercări după prima încercare (0–5) |
+| `RATES_RETRY_DELAY_MS` | `200` | Pauza dintre încercări (0–5000) |
 
 `.env` nu se urcă pe git. Pentru valori noi se actualizează `.env.example`.
 
