@@ -379,6 +379,18 @@ Acceptă filtrele comune, `sort` și, opțional, `currency` (EUR, RON, USD, GBP)
 - Dacă serviciul extern nu răspunde, se folosește cursul din cache, iar `rateDate` arată cât de vechi este. Fără curs în cache, răspunsul este 502.
 - Textele care încep cu `=`, `+`, `-` sau `@` sunt prefixate cu apostrof, ca programele de calcul tabelar să nu le execute ca formule.
 
+### Cursuri valutare
+
+`GET /api/rates?base&quote&date`: `base` și `quote` sunt `EUR`, `RON`, `USD` sau `GBP`; `date` (`YYYY-MM-DD`) este opțională și nu poate fi în viitor. Parametrii necunoscuți dau 400. Răspuns:
+
+```json
+{ "data": { "base": "EUR", "quote": "RON", "date": "2026-03-14", "rate": 4.97, "source": "live" } }
+```
+
+- `source`: `live` (cerut acum serviciului extern), `cache` (din `exchange_rates`) sau `stale-cache` (serviciul nu răspunde, iar `date` este data celui mai recent curs din cache, mai vechi sau egal cu cea cerută).
+- Aceeași monedă la `base` și `quote` dă cursul 1, fără apel extern.
+- Serviciul extern are timeout și un număr limitat de reîncercări (`RATES_*` în `.env`). Dacă nu răspunde și cache-ul nu are niciun curs, răspunsul este 502 `EXTERNAL_SERVICE_ERROR`, fără detalii interne.
+
 ### Analize
 
 Corpul pentru `POST`: `{ "name", "datasetId", "config" }`. `config` folosește aceleași nume ca endpointul de agregare:
@@ -392,7 +404,12 @@ Corpul pentru `POST`: `{ "name", "datasetId", "config" }`. `config` folosește a
 }
 ```
 
-- `PATCH` este permis doar în starea `DRAFT` (altfel 409) și trimite `version`.
+- `groupBy`: `none`, `month`, `region`, `category` sau `channel`. `metric`: `revenue`, `avgRevenue`, `quantity` sau `count`. `chartType`: `bar`, `line` sau `pie`. Câmpurile necunoscute din `config` dau 400.
+- `PATCH` este permis doar în starea `DRAFT` (altfel 409) și trimite `version`. `datasetId` nu se poate schimba.
+- `DELETE` este permis doar în `DRAFT` sau `REJECTED` (altfel 409).
+- Vizibilitate: proprietarul și adminul văd orice analiză a proprietarului. Ceilalți analiști văd doar analizele `PUBLISHED`. O analiză invizibilă răspunde 404, una vizibilă dar a altcuiva răspunde 403 la modificare.
+- `GET /api/analyses` întoarce analizele proprii și pe cele `PUBLISHED` ale altora; adminul le vede pe toate. `GET /api/analyses/:id/history` este permis doar proprietarului și adminului.
+- `POST /transitions` răspunde 200 cu analiza actualizată. Fiecare tranziție reușită adaugă un rând în `analysis_transitions`, în aceeași tranzacție.
 - Corpul pentru `POST /transitions`: `{ "action", "version", "comment" }`. Dacă `version` nu mai este cea curentă, răspunsul este 409. Fiecare modificare reușită crește `version` cu 1.
 
 | `action` | Tranziție | Cine |
