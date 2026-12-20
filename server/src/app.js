@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import { env } from './config/env.js';
 import { errorHandler, notFound } from './middleware/errorHandler.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { datasetsRouter } from './modules/datasets/datasets.routes.js';
 import { healthRouter } from './modules/health/health.routes.js';
 import { usersRouter } from './modules/users/users.routes.js';
 
@@ -24,6 +25,7 @@ export function createApp() {
   app.use('/api/health', healthRouter);
   app.use('/api/auth', createAuthRouter());
   app.use('/api/users', usersRouter);
+  app.use('/api/datasets', datasetsRouter);
 
   app.use(notFound);
   app.use(errorHandler);

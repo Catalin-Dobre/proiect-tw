@@ -43,7 +43,15 @@ export async function seedDataset(spec, createdBy) {
       { transaction },
     );
 
-    const rows = generateRecords({ seed: spec.seed, count: spec.count, datasetId: dataset.id });
+    // startDate și endDate sunt opționale (implicit 2023–2025); testele folosesc intervale
+    // scurte, ca să aibă multe valori egale la sortare.
+    const rows = generateRecords({
+      seed: spec.seed,
+      count: spec.count,
+      datasetId: dataset.id,
+      startDate: spec.startDate,
+      endDate: spec.endDate,
+    });
     let inserted = 0;
     for (const batch of inBatches(rows, BATCH_SIZE)) {
       await Record.bulkCreate(batch, { transaction, validate: false });
