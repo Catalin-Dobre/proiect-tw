@@ -1,5 +1,8 @@
 import { defineConfig } from 'vitest/config';
 
+// Praguri de coverage propuse de specificație pentru codul backend scris de echipă.
+const THRESHOLDS = { statements: 70, branches: 60 };
+
 export default defineConfig({
   test: {
     environment: 'node',
@@ -9,12 +12,22 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'json-summary'],
+      // Tot codul din src/ intră în calcul, inclusiv fișierele pe care niciun test nu le încarcă
+      // (apar cu 0%), ca lipsurile să se vadă.
       include: ['src/**/*.js'],
-      // Excluderi documentate (cerință din specificație):
-      // - server.js: doar pornește procesul, fără logică de testat;
+      // Excluderi (motivele sunt în docs/coverage.md):
+      // - server.js: doar pornește procesul HTTP; logica lui e în app.js, care e testat;
       // - config/sequelize-cli.js: configurație citită doar de sequelize-cli.
-      // Migrările sunt în afara src/, deci nu intră în calcul.
+      // Migrările (migrations/), seed-urile (seeders/) și testele sunt în afara src/.
       exclude: ['src/server.js', 'src/config/sequelize-cli.js'],
+      // Pragurile se verifică acum pe codul comun și pe modulele care au testele în main.
+      // Pentru tot backendul (cheile statements/branches de la rădăcină) se activează la M3,
+      // după ce toate modulele au testele integrate (docs/coverage.md).
+      thresholds: {
+        'src/{config,middleware,utils}/**': THRESHOLDS,
+        'src/app.js': THRESHOLDS,
+        'src/modules/{auth,users,health}/**': THRESHOLDS,
+      },
     },
   },
 });

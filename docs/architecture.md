@@ -277,12 +277,12 @@ Format unic de eroare:
 | `GET /api/datasets/:id/records` | autentificat | Vali |
 | `GET /api/datasets/:id/aggregate` | autentificat | Vali |
 | `GET /api/datasets/:id/export.csv` | autentificat | Vali |
-| `GET /api/analyses`, `POST /api/analyses` | autentificat | Green |
-| `GET /api/analyses/:id` | proprietar, admin; oricine autentificat dacă este `PUBLISHED` | Green |
-| `PATCH /api/analyses/:id`, `DELETE /api/analyses/:id` | proprietar, admin | Green |
-| `POST /api/analyses/:id/transitions` | după regulile tranziției | Green |
-| `GET /api/analyses/:id/history` | proprietar, admin | Green |
-| `GET /api/rates?base&quote&date` | autentificat | Green |
+| `GET /api/analyses`, `POST /api/analyses` | autentificat | Alexandru |
+| `GET /api/analyses/:id` | proprietar, admin; oricine autentificat dacă este `PUBLISHED` | Alexandru |
+| `PATCH /api/analyses/:id`, `DELETE /api/analyses/:id` | proprietar, admin | Alexandru |
+| `POST /api/analyses/:id/transitions` | după regulile tranziției | Alexandru |
+| `GET /api/analyses/:id/history` | proprietar, admin | Alexandru |
+| `GET /api/rates?base&quote&date` | autentificat | Alexandru |
 
 ### Seturi de date
 
