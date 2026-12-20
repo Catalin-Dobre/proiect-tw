@@ -100,9 +100,10 @@ export async function deleteDataset(id) {
 // ---------------------------------------------------------------------------------------------
 // Înregistrări: paginare keyset (F1.1–F1.4)
 
-// O pagină ordonată după (coloană, id), în aceeași direcție. `after` e ultimul rând primit:
-// pagina începe strict după el, deci niciun rând nu se pierde și niciunul nu se repetă.
-async function fetchPage(datasetId, filters, sort, after, limit) {
+// SQL-ul pentru o pagină ordonată după (coloană, id), în aceeași direcție. `after` e ultimul
+// rând primit: pagina începe strict după el, deci niciun rând nu se pierde și niciunul nu se
+// repetă. Exportat ca benchmark-ul DBP să analizeze exact interogarea aplicației.
+export function recordsQuery(datasetId, filters, sort, after, limit) {
   const { column, descending } = parseSort(sort);
   const { clauses, values } = buildWhere(datasetId, filters);
   const direction = descending ? 'DESC' : 'ASC';
@@ -112,13 +113,18 @@ async function fetchPage(datasetId, filters, sort, after, limit) {
     values.push(after.value, after.id);
   }
 
-  return sequelize.query(
-    `SELECT ${RECORD_COLUMNS} FROM records
+  return {
+    sql: `SELECT ${RECORD_COLUMNS} FROM records
      WHERE ${clauses.join(' AND ')}
      ORDER BY ${column} ${direction}, id ${direction}
      LIMIT ?`,
-    { replacements: [...values, limit], type: 'SELECT' },
-  );
+    values: [...values, limit],
+  };
+}
+
+async function fetchPage(datasetId, filters, sort, after, limit) {
+  const { sql, values } = recordsQuery(datasetId, filters, sort, after, limit);
+  return sequelize.query(sql, { replacements: values, type: 'SELECT' });
 }
 
 export async function listRecords(datasetId, { filters, sort, limit, cursor }) {
@@ -173,8 +179,8 @@ export const METRICS = Object.freeze({
 
 const MONEY_METRICS = new Set(['revenue', 'avgRevenue']);
 
-export async function aggregate(datasetId, { filters, groupBy, metric }) {
-  const dataset = await getDataset(datasetId);
+// SQL-ul agregării. Exportat, ca și recordsQuery, pentru benchmark-ul DBP.
+export function aggregateQuery(datasetId, filters, groupBy, metric) {
   const { clauses, values } = buildWhere(datasetId, filters);
   const keyExpression = GROUP_BY[groupBy];
   const where = clauses.join(' AND ');
@@ -183,7 +189,12 @@ export async function aggregate(datasetId, { filters, groupBy, metric }) {
     ? `SELECT ${keyExpression} AS key, ${METRICS[metric]} AS value FROM records
        WHERE ${where} GROUP BY key ORDER BY key ASC`
     : `SELECT NULL AS key, ${METRICS[metric]} AS value FROM records WHERE ${where}`;
+  return { sql, values };
+}
 
+export async function aggregate(datasetId, { filters, groupBy, metric }) {
+  const dataset = await getDataset(datasetId);
+  const { sql, values } = aggregateQuery(datasetId, filters, groupBy, metric);
   const groups = await sequelize.query(sql, { replacements: values, type: 'SELECT' });
   return {
     groupBy,
