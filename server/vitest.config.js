@@ -17,9 +17,15 @@ export default defineConfig({
       include: ['src/**/*.js'],
       // Excluderi (motivele sunt în docs/coverage.md):
       // - server.js: doar pornește procesul HTTP; logica lui e în app.js, care e testat;
-      // - config/sequelize-cli.js: configurație citită doar de sequelize-cli.
+      // - config/sequelize-cli.js: configurație citită doar de sequelize-cli;
+      // - modules/integrations/simulatorServer.js: doar pornește simulatorul de cursuri pe un port;
+      //   simulatorul în sine (rateSimulator.js) e testat prin HTTP.
       // Migrările (migrations/), seed-urile (seeders/) și testele sunt în afara src/.
-      exclude: ['src/server.js', 'src/config/sequelize-cli.js'],
+      exclude: [
+        'src/server.js',
+        'src/config/sequelize-cli.js',
+        'src/modules/integrations/simulatorServer.js',
+      ],
       // Pragurile se verifică acum pe codul comun și pe modulele care au testele în main.
       // Pentru tot backendul (cheile statements/branches de la rădăcină) se activează la M3,
       // după ce toate modulele au testele integrate (docs/coverage.md).
@@ -27,6 +33,7 @@ export default defineConfig({
         'src/{config,middleware,utils}/**': THRESHOLDS,
         'src/app.js': THRESHOLDS,
         'src/modules/{auth,users,health}/**': THRESHOLDS,
+        'src/modules/{analyses,integrations}/**': THRESHOLDS,
       },
     },
   },
