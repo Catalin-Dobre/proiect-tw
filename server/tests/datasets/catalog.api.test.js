@@ -186,29 +186,18 @@ describe('DELETE /api/datasets/:id', () => {
   });
 
   describe('cu analize atașate (F3.4)', () => {
-    // Migrarea tabelei analyses e în modulul lui Alexandru, încă neintegrat. Aici e doar
-    // cheia străină care contează: analyses.datasetId -> datasets(id) ON DELETE RESTRICT.
-    beforeAll(async () => {
-      await sequelize.query(`
-        CREATE TABLE analyses (
-          id INTEGER PRIMARY KEY,
-          datasetId INTEGER NOT NULL REFERENCES datasets (id) ON DELETE RESTRICT
-        )
-      `);
-    });
-
-    afterAll(async () => {
-      await sequelize.query('DROP TABLE analyses');
-    });
+    // Tabela analyses vine din migrarea lui Alexandru (20261219120000); cheia străină
+    // analyses.datasetId -> datasets(id) ON DELETE RESTRICT este cea care blochează ștergerea.
 
     it('ștergerea e blocată -> 409, iar setul și rândurile rămân', async () => {
       const dataset = await seedDataset(
         { name: 'Cu analize', source: 'test', currency: 'EUR', seed: 3, count: 20 },
         admin.id,
       );
-      await sequelize.query('INSERT INTO analyses (datasetId) VALUES (?)', {
-        replacements: [dataset.id],
-      });
+      await sequelize.query(
+        'INSERT INTO analyses (ownerId, datasetId, name, config) VALUES (?, ?, ?, ?)',
+        { replacements: [admin.id, dataset.id, 'Analiză', '{}'] },
+      );
 
       const res = await adminAgent.delete(`/api/datasets/${dataset.id}`);
       expect(res.status).toBe(409);
