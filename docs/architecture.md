@@ -206,23 +206,25 @@ CREATE TABLE exchange_rates (
 - **Utilizator cu seturi de date, analize sau tranziții:** ștergerea este blocată (`RESTRICT`).
 - **Analiză:** se șterge împreună cu istoricul ei (`CASCADE`). Stările în care ștergerea este permisă se verifică în serviciul de analize.
 
-### Indexuri candidate pentru `records`
+### Indexuri pentru `records`
 
-Se adaugă într-o migrare separată, ca să putem măsura timpii înainte și după (pachetul DBP).
+Se adaugă în migrări separate, ca să putem măsura timpii înainte și după (pachetul DBP). Lista finală, după testul de încărcare din M3:
 
 ```sql
 CREATE INDEX idx_records_dataset_date
-  ON records (datasetId, date, id, channel, quantity, unitPriceCents);
+  ON records (datasetId, date, id, region, category, product, channel, quantity, unitPriceCents);
 CREATE INDEX idx_records_dataset_region_date
-  ON records (datasetId, region, date, id, quantity, unitPriceCents);
+  ON records (datasetId, region, date, id, category, product, channel, quantity, unitPriceCents);
 CREATE INDEX idx_records_dataset_category_date
-  ON records (datasetId, category, date, id, quantity, unitPriceCents);
+  ON records (datasetId, category, date, id, region, product, channel, quantity, unitPriceCents);
 ```
 
 - Coloanele până la `id` servesc filtrarea și ordonarea stabilă `ORDER BY date, id`.
-- Coloanele de după `id` fac indexurile acoperitoare: agregările se calculează din index, fără acces la tabel.
+- Coloanele de după `id` sunt toate celelalte coloane ale tabelei, deci fiecare index este acoperitor pentru orice interogare din API. Oricare index ar alege SQLite, filtrele, sortarea și agregarea se calculează din index, fără citiri din tabel.
+- În M2, indexurile aveau doar o parte din coloane (`channel`, `quantity`, `unitPriceCents`). Testul de încărcare din M3 a arătat că filtrele pe `product` sau `channel` și grupările care nu se potrivesc cu indexul ales costau 450–560 ms, pentru că SQLite citea din tabel fiecare rând al setului. Migrarea `20261221120000-widen-records-indexes` le recreează cu toate coloanele.
+- Costul: baza crește cu aproximativ 8 MB la 120.000 de rânduri, iar inserarea devine ceva mai lentă.
 
-Alternativele și experimentul care a dus la această alegere sunt în [`packages/dbp.md`](packages/dbp.md). Lista finală se stabilește după benchmark-ul din M2.
+Alternativele, experimentele și măsurătorile sunt în [`packages/dbp.md`](packages/dbp.md) și în ADR 0001.
 
 ### Migrări
 
