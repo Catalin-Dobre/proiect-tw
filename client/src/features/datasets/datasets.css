@@ -1,0 +1,207 @@
+/* Stilurile zonei de seturi de date. Toate clasele încep cu ds-, ca să nu se amestece
+   cu ale altor zone. */
+
+.ds-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ds-page h1,
+.ds-page h2 {
+  margin: 8px 0 0;
+}
+
+.ds-subtitle,
+.ds-hint {
+  color: GrayText;
+  margin: 0;
+}
+
+.ds-hint {
+  font-size: 0.875rem;
+}
+
+.ds-cards {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+
+.ds-card {
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 8px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ds-card h2 {
+  font-size: 1.125rem;
+  margin: 0;
+}
+
+.ds-card p {
+  margin: 0;
+}
+
+.ds-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+}
+
+.ds-meta dt {
+  font-size: 0.75rem;
+  color: GrayText;
+}
+
+.ds-meta dd {
+  margin: 0;
+}
+
+.ds-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 8px 12px;
+  align-items: end;
+}
+
+.ds-filters label,
+.ds-toolbar label {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.875rem;
+}
+
+.ds-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: end;
+}
+
+.ds-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.ds-page input,
+.ds-page select,
+.ds-page textarea,
+.ds-page button {
+  font: inherit;
+  padding: 6px 8px;
+  min-height: 36px;
+  box-sizing: border-box;
+}
+
+.ds-page button {
+  cursor: pointer;
+}
+
+.ds-page button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.ds-danger {
+  color: #b91c1c;
+}
+
+.ds-table-wrap {
+  overflow-x: auto;
+}
+
+.ds-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.ds-table th,
+.ds-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 15%, transparent);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.ds-table .ds-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ds-pager {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ds-chart {
+  width: 100%;
+  min-height: 300px;
+}
+
+.ds-stale {
+  opacity: 0.6;
+}
+
+.ds-total {
+  font-size: 1.25rem;
+}
+
+.ds-error {
+  border-left: 4px solid #b91c1c;
+  padding: 4px 12px;
+}
+
+.ds-error p {
+  margin: 4px 0;
+}
+
+.ds-field-error {
+  color: #b91c1c;
+  font-size: 0.8125rem;
+}
+
+.ds-form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 480px;
+}
+
+.ds-form label {
+  margin-top: 6px;
+  font-size: 0.875rem;
+}
+
+.ds-create summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.ds-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .ds-pager button {
+    flex: 1;
+  }
+}
