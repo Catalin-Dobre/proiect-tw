@@ -1,37 +1,49 @@
-import { useEffect, useState } from 'react';
-import { getHealth } from './api/client.js';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { AuthProvider, useAuth } from './app/AuthProvider.jsx';
+import Layout from './app/Layout.jsx';
+import RouteGuard from './app/RouteGuard.jsx';
+import { featureRoutes } from './app/featureRoutes.js';
+import { HomePage, NotFoundPage } from './app/pages.jsx';
+import { menuFor } from './app/routing.js';
+import './app/app.css';
 
-// Pagina de pornire: apelează endpointul de test al serverului (GET /api/health)
-// și arată dacă serverul și baza de date răspund. Restul interfeței vine la M3.
-export default function App() {
-  const [state, setState] = useState({ status: 'loading' });
+// Prima pagină este a cadrului și cere doar autentificare.
+const HOME_ROUTE = { path: '/' };
 
-  useEffect(() => {
-    const controller = new AbortController();
-    getHealth(controller.signal)
-      .then((data) => setState({ status: 'ok', data }))
-      .catch((error) => {
-        if (error.name !== 'AbortError') setState({ status: 'error', error });
-      });
-    return () => controller.abort();
-  }, []);
+function AppRoutes() {
+  const { user } = useAuth();
+  const menu = menuFor(featureRoutes, user);
 
   return (
-    <main>
-      <h1>Analiză interactivă de date</h1>
-      <h2>Starea serverului</h2>
-      {state.status === 'loading' && <p>Se verifică…</p>}
-      {state.status === 'ok' && (
-        <p role="status">
-          Server: <strong>{state.data.status}</strong>, baza de date: <strong>{state.data.database}</strong>
-        </p>
-      )}
-      {state.status === 'error' && (
-        <p role="alert">
-          Serverul nu a răspuns corect: {state.error.message}
-          {state.error.status ? ` (${state.error.status})` : ''}
-        </p>
-      )}
-    </main>
+    <Routes>
+      <Route element={<Layout menu={menu} />}>
+        <Route
+          path="/"
+          element={
+            <RouteGuard route={HOME_ROUTE}>
+              <HomePage menu={menu} />
+            </RouteGuard>
+          }
+        />
+        {featureRoutes.map((route) => (
+          <Route
+            key={route.path}
+            path={route.path}
+            element={<RouteGuard route={route}>{route.element}</RouteGuard>}
+          />
+        ))}
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
+    </BrowserRouter>
   );
 }
