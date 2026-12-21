@@ -24,6 +24,17 @@ describe('loadEnv: valori implicite', () => {
     });
   });
 
+  it('caută interfața construită în client/dist, lângă server/', () => {
+    expect(dev().clientDist).toBe(path.resolve(SERVER_ROOT, '..', 'client', 'dist'));
+    expect(dev({ CLIENT_DIST: '' }).clientDist).toBe(
+      path.resolve(SERVER_ROOT, '..', 'client', 'dist'),
+    );
+  });
+
+  it('acceptă alt folder pentru interfață, relativ la server/', () => {
+    expect(dev({ CLIENT_DIST: 'public' }).clientDist).toBe(path.resolve(SERVER_ROOT, 'public'));
+  });
+
   it('tratează o variabilă goală din .env (de ex. PORT=) ca nesetată', () => {
     const env = dev({ PORT: '', SESSION_HOURS: '  ', DB_STORAGE: '', CLIENT_ORIGIN: '' });
 

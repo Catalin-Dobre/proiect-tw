@@ -87,6 +87,8 @@ export function loadEnv(source = process.env) {
       : readInt('BCRYPT_ROUNDS', source.BCRYPT_ROUNDS, 12, { min: 10, max: 15 }),
     // Originea frontendului, singura căreia CORS îi permite cereri cu cookie.
     clientOrigin: readOrigin(source.CLIENT_ORIGIN),
+    // Interfața construită (npm run build în client/), servită de Express doar în producție.
+    clientDist: path.resolve(SERVER_ROOT, present(source.CLIENT_DIST) ?? '../client/dist'),
   });
 }
 
