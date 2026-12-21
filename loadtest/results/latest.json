@@ -1,6 +1,6 @@
 {
-  "runId": "2026-12-21T17-55-27-059Z",
-  "date": "2026-12-21T17:55:40.342Z",
+  "runId": "2026-12-21T18-54-37-226Z",
+  "date": "2026-12-21T18:54:48.088Z",
   "config": {
     "levels": [
       5,
@@ -31,45 +31,45 @@
       "vus": 5,
       "think": 4,
       "duration": "3m",
-      "thresholdsPassed": false,
-      "requests": 335,
-      "rps": 1.9,
+      "thresholdsPassed": true,
+      "requests": 313,
+      "rps": 1.7,
       "errorRate": 0,
       "errors": {},
       "ops": {
         "list": {
-          "requests": 277,
-          "p50": 9.7,
-          "p95": 636.1,
-          "p99": 997.2,
-          "max": 1517.8
+          "requests": 260,
+          "p50": 4,
+          "p95": 21.2,
+          "p99": 27,
+          "max": 33.1
         },
         "aggregate": {
-          "requests": 43,
-          "p50": 58.5,
-          "p95": 992.7,
-          "p99": 1275.1,
-          "max": 1341.2
+          "requests": 36,
+          "p50": 6.7,
+          "p95": 37.8,
+          "p99": 48,
+          "max": 48.3
         },
         "write": {
-          "requests": 15,
+          "requests": 17,
           "p50": 14.3,
-          "p95": 240.3,
-          "p99": 639.2,
-          "max": 738.9
+          "p95": 17.9,
+          "p99": 18.1,
+          "max": 18.2
         }
       },
       "resources": {
-        "samples": 185,
-        "cpuAvgPercent": 11.3,
-        "cpuP95Percent": 64.7,
-        "rssStartMb": 100.2,
-        "rssEndMb": 101.6,
-        "rssMaxMb": 103.2,
-        "heapStartMb": 22.9,
-        "heapEndMb": 24.5,
-        "loopP99MaxMs": 24.5,
-        "loopMaxMs": 27.6
+        "samples": 182,
+        "cpuAvgPercent": 1.4,
+        "cpuP95Percent": 6.2,
+        "rssStartMb": 76.2,
+        "rssEndMb": 80.1,
+        "rssMaxMb": 80.7,
+        "heapStartMb": 23.4,
+        "heapEndMb": 25.1,
+        "loopP99MaxMs": 21.8,
+        "loopMaxMs": 25.6
       }
     },
     {
@@ -77,45 +77,45 @@
       "vus": 20,
       "think": 4,
       "duration": "3m",
-      "thresholdsPassed": false,
-      "requests": 1178,
-      "rps": 6.5,
+      "thresholdsPassed": true,
+      "requests": 1288,
+      "rps": 7.2,
       "errorRate": 0,
       "errors": {},
       "ops": {
         "list": {
-          "requests": 958,
-          "p50": 35,
-          "p95": 1005,
-          "p99": 1740.3,
-          "max": 3076.1
+          "requests": 1049,
+          "p50": 4.5,
+          "p95": 22.2,
+          "p99": 108.3,
+          "max": 175.6
         },
         "aggregate": {
-          "requests": 151,
-          "p50": 117.4,
-          "p95": 1353.4,
-          "p99": 2076.2,
-          "max": 2991.4
+          "requests": 161,
+          "p50": 5.9,
+          "p95": 41.9,
+          "p99": 67.8,
+          "max": 150.4
         },
         "write": {
-          "requests": 69,
-          "p50": 19.3,
-          "p95": 788,
-          "p99": 1528.7,
-          "max": 1594.1
+          "requests": 78,
+          "p50": 16.4,
+          "p95": 23.4,
+          "p99": 32.9,
+          "max": 38.7
         }
       },
       "resources": {
-        "samples": 186,
-        "cpuAvgPercent": 44.6,
-        "cpuP95Percent": 98.8,
-        "rssStartMb": 104.5,
-        "rssEndMb": 103.1,
-        "rssMaxMb": 107.2,
-        "heapStartMb": 26.1,
+        "samples": 184,
+        "cpuAvgPercent": 5.3,
+        "cpuP95Percent": 11,
+        "rssStartMb": 83.7,
+        "rssEndMb": 85.4,
+        "rssMaxMb": 86.6,
+        "heapStartMb": 25.9,
         "heapEndMb": 25.9,
-        "loopP99MaxMs": 23.6,
-        "loopMaxMs": 25.5
+        "loopP99MaxMs": 23.5,
+        "loopMaxMs": 25.2
       }
     },
     {
@@ -123,45 +123,45 @@
       "vus": 40,
       "think": 4,
       "duration": "3m",
-      "thresholdsPassed": false,
-      "requests": 1805,
-      "rps": 10,
+      "thresholdsPassed": true,
+      "requests": 2560,
+      "rps": 14.2,
       "errorRate": 0,
       "errors": {},
       "ops": {
         "list": {
-          "requests": 1492,
-          "p50": 835.5,
-          "p95": 3960.4,
-          "p99": 7352.5,
-          "max": 9382.7
+          "requests": 2091,
+          "p50": 4.5,
+          "p95": 26.1,
+          "p99": 136.1,
+          "max": 304.5
         },
         "aggregate": {
-          "requests": 208,
-          "p50": 796.5,
-          "p95": 4941.8,
-          "p99": 7820.9,
-          "max": 8012.1
+          "requests": 314,
+          "p50": 6.5,
+          "p95": 50.4,
+          "p99": 232.8,
+          "max": 327.8
         },
         "write": {
-          "requests": 105,
-          "p50": 362.3,
-          "p95": 2742.8,
-          "p99": 5179.7,
-          "max": 6773.7
+          "requests": 155,
+          "p50": 15.1,
+          "p95": 25.9,
+          "p99": 49.5,
+          "max": 61.7
         }
       },
       "resources": {
-        "samples": 184,
-        "cpuAvgPercent": 78.7,
-        "cpuP95Percent": 101.8,
-        "rssStartMb": 108.3,
-        "rssEndMb": 117.7,
-        "rssMaxMb": 117.8,
-        "heapStartMb": 28.6,
-        "heapEndMb": 29.3,
-        "loopP99MaxMs": 24.8,
-        "loopMaxMs": 27
+        "samples": 185,
+        "cpuAvgPercent": 10.4,
+        "cpuP95Percent": 20.1,
+        "rssStartMb": 88.7,
+        "rssEndMb": 95,
+        "rssMaxMb": 95.8,
+        "heapStartMb": 27.8,
+        "heapEndMb": 30.7,
+        "loopP99MaxMs": 24,
+        "loopMaxMs": 26.7
       }
     },
     {
@@ -169,45 +169,45 @@
       "vus": 40,
       "think": 0,
       "duration": "2m",
-      "thresholdsPassed": false,
-      "requests": 1364,
-      "rps": 11.4,
+      "thresholdsPassed": true,
+      "requests": 16049,
+      "rps": 133.7,
       "errorRate": 0,
       "errors": {},
       "ops": {
         "list": {
-          "requests": 1097,
-          "p50": 3442.1,
-          "p95": 6553.6,
-          "p99": 7307.3,
-          "max": 7827.1
+          "requests": 13149,
+          "p50": 294.8,
+          "p95": 428.1,
+          "p99": 482.2,
+          "max": 624.3
         },
         "aggregate": {
-          "requests": 172,
-          "p50": 3392.6,
-          "p95": 6627.3,
-          "p99": 7372.2,
-          "max": 7874.7
+          "requests": 1942,
+          "p50": 297.3,
+          "p95": 427.8,
+          "p99": 487.6,
+          "max": 578.6
         },
         "write": {
-          "requests": 95,
-          "p50": 3153.5,
-          "p95": 7865.5,
-          "p99": 8862.2,
-          "max": 8964.3
+          "requests": 958,
+          "p50": 312,
+          "p95": 527.7,
+          "p99": 585.8,
+          "max": 679.2
         }
       },
       "resources": {
-        "samples": 127,
-        "cpuAvgPercent": 96.9,
-        "cpuP95Percent": 101.3,
-        "rssStartMb": 116.8,
-        "rssEndMb": 128.4,
-        "rssMaxMb": 128.9,
-        "heapStartMb": 30,
-        "heapEndMb": 30,
-        "loopP99MaxMs": 26.4,
-        "loopMaxMs": 37.9
+        "samples": 121,
+        "cpuAvgPercent": 95.3,
+        "cpuP95Percent": 103.6,
+        "rssStartMb": 134.7,
+        "rssEndMb": 137.6,
+        "rssMaxMb": 138.8,
+        "heapStartMb": 35.1,
+        "heapEndMb": 33.8,
+        "loopP99MaxMs": 25.3,
+        "loopMaxMs": 25.9
       }
     }
   ],
@@ -216,23 +216,23 @@
       "ratesRequests": 10,
       "rates502": 10,
       "ratesDuration": {
-        "p50": 456.8,
-        "p95": 496.1,
-        "p99": 496.7,
-        "max": 496.8
+        "p50": 431.5,
+        "p95": 445.1,
+        "p99": 445.1,
+        "max": 445.1
       },
       "boundMs": 9400,
       "listBefore": {
-        "p50": 5.2,
-        "p95": 8.1,
-        "p99": 11.5,
-        "max": 13.9
+        "p50": 3.6,
+        "p95": 5.7,
+        "p99": 7.2,
+        "max": 8.3
       },
       "listDuring": {
-        "p50": 4.6,
-        "p95": 6.3,
-        "p99": 9.2,
-        "max": 18.8
+        "p50": 3.7,
+        "p95": 5.2,
+        "p99": 8.2,
+        "max": 33.4
       },
       "listErrorRate": 0
     },
@@ -240,23 +240,23 @@
       "ratesRequests": 10,
       "rates502": 10,
       "ratesDuration": {
-        "p50": 9444.2,
-        "p95": 9448.6,
-        "p99": 9448.6,
-        "max": 9448.6
+        "p50": 9440.9,
+        "p95": 9446.5,
+        "p99": 9446.8,
+        "max": 9446.9
       },
       "boundMs": 9400,
       "listBefore": {
-        "p50": 5.8,
-        "p95": 8.4,
-        "p99": 9.9,
-        "max": 11
+        "p50": 5.2,
+        "p95": 6.7,
+        "p99": 7.3,
+        "max": 8.1
       },
       "listDuring": {
-        "p50": 3.7,
-        "p95": 5.2,
-        "p99": 5.7,
-        "max": 6.9
+        "p50": 3.4,
+        "p95": 5.8,
+        "p99": 7.6,
+        "max": 13.9
       },
       "listErrorRate": 0
     },
@@ -265,23 +265,23 @@
       "failed": 0,
       "externalCalls": 20,
       "duration": {
-        "p50": 59.5,
-        "p95": 63.1,
-        "p99": 63.1,
-        "max": 63.1
+        "p50": 42.3,
+        "p95": 44,
+        "p99": 44,
+        "max": 44
       }
     },
     "double-click": {
       "analyses": 20,
       "requests": 400,
-      "ok": 0,
-      "conflict": 78,
-      "other": 322,
+      "ok": 4,
+      "conflict": 209,
+      "other": 187,
       "consistentAnalyses": 20
     }
   },
   "serverLog": {
-    "internalErrors": 81,
-    "sqliteBusy": 324
+    "internalErrors": 61,
+    "sqliteBusy": 244
   }
 }

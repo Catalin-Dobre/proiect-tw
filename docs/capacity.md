@@ -89,58 +89,75 @@ Se compară doar rezultate obținute pe același calculator. Rezultatele oficial
 
 ## Rezultate (M3)
 
-Rulat pe 21.12.2026, cu `node loadtest/run.js`. Instrucțiunile sunt în [`loadtest/README.md`](../loadtest/README.md), iar raportul complet generat (inclusiv CPU, memorie și criteriile verificate automat) în [`loadtest/results/latest.md`](../loadtest/results/latest.md).
+Rulat pe 21.12.2026, cu `node loadtest/run.js`. Instrucțiunile sunt în [`loadtest/README.md`](../loadtest/README.md), iar raportul complet generat, cu CPU, memorie și criteriile verificate automat, este în [`loadtest/results/latest.md`](../loadtest/results/latest.md). Raportul rulării „înainte” se găsește în istoricul git, în commit-ul `feat(loadtest)` de pe branch-ul `feat/vali-loadtest`.
 
 **Mediul.** AMD Ryzen 5 7535HS (6 nuclee, 12 fire), 15 GB RAM, Windows 11, Node 26.13.0, SQLite 3.52.0, k6 2.4.0. Serverul a rulat cu `NODE_ENV=production`, pe o bază SQLite separată, populată de seed (100.000 + 20.000 de rânduri), pe același calculator cu k6. Pe fiecare nivel: 30 s de încălzire, care nu se numără, și 3 minute măsurate. Timpul de gândire a fost de 4 s în medie, cu o variație de ±50%.
 
+Testul a rulat de două ori, cu aceleași setări:
+
+- **înainte**, cu indexurile din M2. Testul a găsit un defect DBP: filtrele și grupările pe coloane lipsă din index citeau din tabel fiecare rând al setului;
+- **după** reparația din pachetul DBP: indexurile au toate coloanele (`docs/packages/dbp.md`, „Rezultate M3”, și ADR 0001).
+
 ### Mixul pe niveluri
 
-Timpii sunt în milisecunde, sub forma p50 / p95 / p99.
+Timpii sunt în milisecunde, la p95. Erorile au fost 0% la toate nivelurile, în ambele rulări.
 
-| Nivel | Cereri/s | Erori | Listare | Agregare | Scriere |
-|---|---|---|---|---|---|
-| 5 utilizatori | 1,9 | 0% | 10 / 636 / 997 | 59 / 993 / 1.275 | 14 / 240 / 639 |
-| 20 utilizatori | 6,5 | 0% | 35 / 1.005 / 1.740 | 117 / 1.353 / 2.076 | 19 / 788 / 1.529 |
-| 40 utilizatori | 10,0 | 0% | 836 / 3.960 / 7.353 | 797 / 4.942 / 7.821 | 362 / 2.743 / 5.180 |
-| Saturație: 40, fără pauze | 11,4 | 0% | 3.442 / 6.554 / 7.307 | 3.393 / 6.627 / 7.372 | 3.154 / 7.866 / 8.862 |
+| Nivel | Cereri/s, înainte → după | Listare, înainte → după | Agregare, înainte → după | Scriere, înainte → după |
+|---|---|---|---|---|
+| 5 utilizatori | 1,9 → 1,7 | 636 → **21** | 993 → **38** | 240 → **18** |
+| 20 utilizatori | 6,5 → 7,2 | 1.005 → **22** | 1.353 → **42** | 788 → **23** |
+| 40 utilizatori | 10,0 → 14,2 | 3.960 → **26** | 4.942 → **50** | 2.743 → **26** |
+| Saturație: 40, fără pauze | 11,4 → **133,7** | 6.554 → **428** | 6.627 → **428** | 7.866 → **528** |
+
+Cu timp de gândire, numărul de cereri pe secundă îl dau utilizatorii, nu serverul, deci rămâne aproape același. Diferența se vede în timpi și în saturație.
+
+Resursele procesului Node, după reparație:
 
 | Nivel | CPU mediu / p95, % dintr-un nucleu | Memorie RSS la început → la sfârșit | Întârzierea buclei de evenimente, p99 |
 |---|---|---|---|
-| 5 utilizatori | 11 / 65 | 100 → 102 MB | 25 ms |
-| 20 utilizatori | 45 / 99 | 105 → 103 MB | 24 ms |
-| 40 utilizatori | 79 / 102 | 108 → 118 MB | 25 ms |
-| Saturație | 97 / 101 | 117 → 128 MB | 26 ms |
+| 5 utilizatori | 1 / 6 | 76 → 80 MB | 22 ms |
+| 20 utilizatori | 5 / 11 | 84 → 85 MB | 24 ms |
+| 40 utilizatori | 10 / 20 | 89 → 95 MB | 24 ms |
+| Saturație | 95 / 104 | 135 → 138 MB | 25 ms |
 
-### Față de obiective
+Înainte de reparație, CPU-ul era de 45% la 20 de utilizatori și de 79% la 40.
+
+### Față de obiective (după reparație)
 
 | Criteriu | Rezultat |
 |---|---|
-| La 20 de utilizatori: p95 < 500 ms la listare, < 1 s la agregare, erori < 1% | **Nu.** p95 este 1.005 ms la listare și 1.353 ms la agregare. Mediana rămâne mică (35 ms și 117 ms), iar erorile sunt 0%. |
-| La 40 de utilizatori: degradare treptată, fără erori în lanț | **Da.** Latența crește, dar nicio cerere nu eșuează. |
-| Nicio cerere nu primește 500 din cauza blocării bazei | **Da în mix, nu în scenariul cu dublu-click** (vezi mai jos). |
-| Memoria nu crește pe durata testului | **Da.** RSS crește cu cel mult 12 MB într-un nivel, iar heap-ul rămâne între 23 și 30 MB. |
+| La 20 de utilizatori: p95 < 500 ms la listare, < 1 s la agregare, erori < 1% | **Da:** 22 ms, 42 ms, 0%. Înainte: 1.005 ms și 1.353 ms. |
+| La 40 de utilizatori: degradare treptată, fără erori în lanț | **Da:** p95 26 ms și 50 ms, 0% erori. |
+| Nicio cerere nu primește 500 din cauza blocării bazei | **Da în mix** (0 erori 500), **nu în scenariul cu dublu-click** (vezi mai jos). |
+| Memoria nu crește pe durata testului | **Da.** RSS crește cu cel mult 6 MB într-un nivel, iar heap-ul rămâne între 23 și 35 MB. |
 
-**Capacitatea susținută.** Obiectivul de p95 nu este atins nici măcar la 5 utilizatori. Cele mai multe cereri sunt rapide, dar o parte din combinațiile de filtre sunt lente (vezi blocajul de mai jos). Aplicația ajunge la cel mult ~11 cereri/s, cu 0% erori, iar peste ~20 de utilizatori activi timpii cresc la secunde.
+**Capacitatea estimată.**
 
-**Blocajul probabil: interogările lente se pun la coadă pe aceeași conexiune SQLite.**
+- **Cu timp de gândire:** obiectivele sunt atinse cu o marjă mare la toate nivelurile măsurate, până la 40 de utilizatori activi. La 40, p95 este de ~10–20 de ori sub prag, iar procesul folosește 10% dintr-un nucleu.
+- **Fără pauze**, serverul ajunge la ~134 cereri/s, cu p95 ~430 ms. Un utilizator cu 4 s de gândire face ~0,23 cereri/s, deci calculul dă câteva sute de utilizatori activi. Estimarea este însă o extrapolare, nu o măsurătoare: la saturație, p95 este deja aproape de pragul de 500 ms la listare și peste el la scrieri (528 ms).
 
-- **Ce arată măsurătorile.** La saturație, procesul folosește un singur nucleu (CPU ~100%). Întârzierea buclei de evenimente rămâne însă ~25 ms, deci firul Node nu este blocat. Cererile așteaptă după baza de date: Sequelize folosește o singură conexiune SQLite pentru citiri, iar interogările se execută una după alta.
-- **De ce sunt lente unele interogări.** Pe setul mare, unele combinații durează 460–570 ms fiecare:
-  - listarea cu filtru pe `product` sau `channel`, sortată după cantitate sau preț;
-  - agregările cu filtru pe `product`, sau pe o regiune grupată după categorie.
+**Blocajul probabil.**
 
-  Planificatorul SQLite alege un index doar după `datasetId`. Setul mare conține însă ~83% din rânduri, așa că după index urmează câte o citire din tabel pentru fiecare rând, adică ~100.000 de citiri răzlețe. Pe o copie a bazei, aceeași interogare cu scanarea tabelului forțată durează 14–17 ms, de ~30 de ori mai puțin. `ANALYZE` nu schimbă planul.
-- **Legătura cu M2.** Benchmark-ul DBP de la M2 (Q1–Q6) nu conținea aceste combinații, de aceea problema apare abia sub sarcină. Corectarea ține de pachetul DBP: interogările se adaugă în benchmark, se alege între forțarea scanării și un index potrivit, apoi se rulează din nou acest test, ca să avem timpii înainte și după.
+- **La saturație**, procesul folosește un singur nucleu (CPU ~100%), dar întârzierea buclei de evenimente rămâne ~25 ms, deci firul Node nu este blocat.
+- **Cererile așteaptă după baza de date:** Sequelize folosește o singură conexiune SQLite pentru citiri, iar interogările se execută una după alta. Fiecare cerere costă puțin, dar toate trec prin aceeași coadă.
+- **Următorii pași, dacă ar fi nevoie de mai mult:** mai multe conexiuni de citire (SQLite în modul WAL permite citiri în paralel) sau mai multe procese Node. Al doilea blocaj, la scrieri, este descris la scenariul 3.
 
-**Variația între rulări.** O rulare anterioară, în aceeași seară, a dat valori mai mici, de exemplu p95 627 ms la listare pentru 20 de utilizatori și ~22 cereri/s la saturație. Acea rulare avea însă o eroare în script: numele analizelor se repetau între niveluri, așa că unele scrieri primeau 409 rapid. Concluziile sunt aceleași, dar pe un laptop, cu k6 pe aceeași mașină, timpii pot varia vizibil de la o rulare la alta. Se compară doar rulări făcute pe același calculator, cât mai apropiate în timp.
+**Ce a arătat rularea „înainte”.**
+
+- **Sintomele.** Obiectivul de p95 nu era atins nici la 5 utilizatori, deși mediana era mică (10 ms), iar serverul se satura la ~11 cereri/s.
+- **Cauza.** Combinațiile cu `product`, `channel` sau o grupare nepotrivită cu indexul durau ~450 ms. SQLite folosea indexul pe `datasetId` și apoi citea din tabel fiecare dintre cele ~100.000 de rânduri.
+- **De ce se vedea atât de tare sub sarcină.** Pe coada unică de interogări, câteva cereri de 450 ms le întârziau pe toate celelalte.
+- **De ce nu l-a prins M2.** Benchmark-ul DBP nu conținea aceste combinații. Acum le conține (Q7–Q10), iar `server/tests/datasets/indexes.test.js` verifică planul de execuție pentru toate combinațiile.
+
+**Variația între rulări.** Înainte de rularea „înainte” a mai existat una, cu o eroare în script: numele analizelor se repetau între niveluri și primeau 409. Aceasta dăduse, de exemplu, p95 627 ms la listare pentru 20 de utilizatori. Pe un laptop, cu k6 pe aceeași mașină, timpii pot varia vizibil între rulări. Se compară doar rulări de pe același calculator, cât mai apropiate în timp.
 
 ### Scenariile suplimentare
 
 | Scenariu | Rezultat | Concluzie |
 |---|---|---|
-| **1. Serviciul de cursuri căzut, cache gol** (simulator în `error500` și apoi în `timeout`) | `error500`: toate cererile primesc 502, în cel mult 0,5 s. `timeout`: toate primesc 502, în 9,45 s. Listările făcute în paralel au p95 ~6 ms, la fel ca înainte. | Limita este respectată: `(1 + 2 reîncercări) × 3 s + 2 × 0,2 s = 9,4 s`, plus ~50 ms costul propriu al cererii. Așteptarea serviciului extern nu ocupă procesul. |
+| **1. Serviciul de cursuri căzut, cache gol** (simulator în `error500` și apoi în `timeout`) | `error500`: toate cererile primesc 502, în cel mult 0,5 s. `timeout`: toate primesc 502, în 9,45 s. Listările făcute în paralel au p95 ~6 ms, la fel ca în perioada fără cereri de curs. | Limita este respectată: `(1 + 2 reîncercări) × 3 s + 2 × 0,2 s = 9,4 s`, plus ~50 ms costul propriu al cererii. Așteptarea serviciului extern nu ocupă procesul. |
 | **2. Același curs cerut de 20 de utilizatori deodată, cache gol** | 20 de cereri, toate 200, și **20 de apeluri** către serviciul extern | Nu există o cerere comună pentru aceeași pereche de monede. Pentru un instrument intern e acceptabil, iar cache-ul rezolvă cererile următoare. Dacă serviciul extern ar avea limite de apeluri, soluția este o singură cerere în curs pentru fiecare pereche și dată (zona `integrations`). |
-| **3. Dublu-click pe tranziții**: 20 de utilizatori trimit `submit` pe aceleași 20 de analize (400 de cereri simultane) | Datele rămân corecte: fiecare analiză este `SUBMITTED`, cu versiunea 2 și un singur rând de istoric. Dar doar 78 de cereri primesc 409, iar **322 primesc 500 sau rămân fără răspuns 60 s**. În log apar 324 de mesaje `SQLITE_BUSY`. | Verificarea cu `version` protejează datele, dar serverul nu rezistă la scrieri concurente. Detaliile sunt mai jos. |
+| **3. Dublu-click pe tranziții**: 20 de utilizatori trimit `submit` pe aceleași 20 de analize (400 de cereri simultane) | Datele rămân corecte: fiecare analiză este `SUBMITTED`, cu versiunea 2 și un singur rând de istoric. Dar doar 4 cereri primesc 200 și 209 primesc 409, iar **187 primesc 500 sau rămân fără răspuns 60 s**. În log apar 244 de mesaje `SQLITE_BUSY`. Înainte de reparația DBP, rezultatul a fost asemănător: 322 de cereri cu 500 sau fără răspuns. | Verificarea cu `version` protejează datele, dar serverul nu rezistă la scrieri concurente. Detaliile sunt mai jos. |
 
 **Defectul de la scenariul 3.**
 
@@ -150,10 +167,10 @@ Timpii sunt în milisecunde, sub forma p50 / p95 / p99.
   - tranzacții `IMMEDIATE` plus `busy_timeout`: rezultatul a fost mai rău. Conexiunile care așteaptă ocupă firele de lucru ale bibliotecii `sqlite3` (4 în mod implicit), iar tranzacția care ține blocajul nu mai apucă să facă `COMMIT`.
 
   Prin urmare, setările SQLite nu ajung. Scrierile trebuie trecute prin aplicație una câte una, de exemplu cu o coadă pentru tranzacții sau cu o singură conexiune pentru scriere.
-- **Cine se ocupă.** Codul ține de zona `analyses` (Alexandru), iar configurarea conexiunii de `config/database.js` (Catalin). Un dublu-click real înseamnă 2 cereri, nu 400. Totuși, la 40 de utilizatori, scrierile din mix au deja un p95 de 2,7 s, deci limita se vede și în utilizarea normală.
+- **Cine se ocupă.** Codul ține de zona `analyses` (Alexandru), iar configurarea conexiunii de `config/database.js` (Catalin). Un dublu-click real înseamnă 2 cereri, nu 400. În mix, unde scrierile sunt ~10% și vin din sesiuni diferite, nu a apărut nicio eroare, iar p95 la scriere a fost sub 30 ms până la 40 de utilizatori. Limita apare la rafale de scrieri simultane.
 
 ### Limitele rezultatelor
 
 - k6 și serverul împart același procesor, iar măsurătoarea CPU include doar procesul Node.
 - Utilizatorii virtuali folosesc două sesiuni (`ana` și `bob`), create o singură dată, în pregătire. Login-ul cu bcrypt nu este măsurat.
-- Valorile pentru filtre sunt alese uniform, pe date sintetice uniforme. Pe date reale, filtrele pe valori rare ar fi mai rapide, iar cele pe valori frecvente la fel de lente.
+- Valorile pentru filtre sunt alese uniform, pe date sintetice uniforme. După reparație, filtrele fără index dedicat parcurg tot setul din index (~12–15 ms la 100.000 de rânduri), deci timpul lor crește liniar cu volumul.
