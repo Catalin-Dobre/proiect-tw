@@ -34,7 +34,8 @@ erori și secrete. Criteriile de acceptare corespunzătoare sunt în
 
 Am ales cookie-ul în locul unui header `Authorization: Bearer`, pentru că un token păstrat în
 `localStorage` poate fi citit de orice script injectat în pagină. Frontendul trimite cererile
-cu `credentials: 'include'` (sau prin proxy-ul Vite, pe aceeași origine).
+cu `credentials: 'include'`, pe aceeași origine: în dezvoltare prin proxy-ul Vite, în producție
+pentru că Express servește și interfața (vezi „Modul producție”).
 
 **Deconectarea** (`POST /api/auth/logout`) șterge cookie-ul din browser. Tokenul nu este
 revocat pe server: cine l-ar fi copiat înainte îl poate folosi până la expirare. Riscul e
@@ -65,6 +66,31 @@ repornirea serverului și numără pe IP, deci mai mulți utilizatori din spatel
   frontendul Vite). Altă origine nu primește antetele CORS, deci browserul blochează răspunsul.
 - `helmet` adaugă antetele standard de securitate (`Content-Security-Policy`,
   `X-Content-Type-Options: nosniff`, `Strict-Transport-Security` etc.). `X-Powered-By` e dezactivat.
+
+## Modul producție
+
+Cu `NODE_ENV=production`, același server Express livrează și interfața construită
+(`npm run build` în `client/`, folderul `client/dist` sau cel din `CLIENT_DIST`).
+
+- **O singură origine.** Interfața și API-ul vin de la aceeași adresă (de exemplu
+  `http://localhost:3000`), deci cererile către `/api` nu mai sunt între origini diferite: CORS
+  nu intervine, iar cookie-ul `SameSite=Strict` se trimite normal. `CLIENT_ORIGIN` contează doar
+  în dezvoltare, când interfața vine de la Vite.
+- **Cookie-ul `Secure`.** Se trimite doar prin HTTPS. Browserele tratează `http://localhost` ca
+  origine sigură, deci demonstrația locală merge fără certificat (verificat: login, sesiune,
+  deconectare). Pe o gazdă publică e nevoie de HTTPS.
+- **Antetele `helmet` se aplică și paginilor interfeței.** CSP-ul permite doar scripturile
+  proprii (`script-src 'self'`); build-ul Vite nu conține scripturi inline. Stilurile puse direct
+  pe elemente (de exemplu de grafice) sunt permise de `style-src 'unsafe-inline'`, valoarea
+  implicită din `helmet`.
+- **`/api` rămâne JSON.** O adresă necunoscută sub `/api` răspunde 404 JSON. Doar celelalte cereri
+  GET primesc `index.html`, iar un fișier lipsă (de exemplu un asset vechi) primește 404, nu
+  pagina aplicației.
+- **Drepturile rămân pe server.** Rolurile din interfață decid doar ce se afișează (meniul,
+  pagina „Acces interzis”); fiecare cerere este verificată de server, la fel ca în dezvoltare.
+- Serverul refuză să pornească în producție dacă interfața nu este construită.
+
+Testele sunt în `server/tests/core/serveClient.test.js`.
 
 ## Validarea intrărilor
 
