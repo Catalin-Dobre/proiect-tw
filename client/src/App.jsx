@@ -6,6 +6,7 @@ import { featureRoutes } from './app/featureRoutes.js';
 import { HomePage, NotFoundPage } from './app/pages.jsx';
 import { menuFor } from './app/routing.js';
 import './app/app.css';
+import './app/admin.css';
 
 // Prima pagină este a cadrului și cere doar autentificare.
 const HOME_ROUTE = { path: '/' };
