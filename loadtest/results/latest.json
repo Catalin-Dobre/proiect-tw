@@ -1,0 +1,287 @@
+{
+  "runId": "2026-12-21T18-54-37-226Z",
+  "date": "2026-12-21T18:54:48.088Z",
+  "config": {
+    "levels": [
+      5,
+      20,
+      40
+    ],
+    "duration": "3m",
+    "warmup": "30s",
+    "think": 4,
+    "saturationVus": 40,
+    "saturationDuration": "2m",
+    "port": 3300,
+    "simulatorPort": 4310
+  },
+  "environment": {
+    "cpu": "AMD Ryzen 5 7535HS with Radeon Graphics",
+    "cores": 12,
+    "memoryGb": 15,
+    "os": "Windows_NT 10.0.26300 (x64)",
+    "node": "v26.13.0",
+    "sqlite": "3.52.0",
+    "k6": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+    "database": "fișier SQLite local, aceeași mașină cu k6"
+  },
+  "levels": [
+    {
+      "name": "5 utilizatori",
+      "vus": 5,
+      "think": 4,
+      "duration": "3m",
+      "thresholdsPassed": true,
+      "requests": 313,
+      "rps": 1.7,
+      "errorRate": 0,
+      "errors": {},
+      "ops": {
+        "list": {
+          "requests": 260,
+          "p50": 4,
+          "p95": 21.2,
+          "p99": 27,
+          "max": 33.1
+        },
+        "aggregate": {
+          "requests": 36,
+          "p50": 6.7,
+          "p95": 37.8,
+          "p99": 48,
+          "max": 48.3
+        },
+        "write": {
+          "requests": 17,
+          "p50": 14.3,
+          "p95": 17.9,
+          "p99": 18.1,
+          "max": 18.2
+        }
+      },
+      "resources": {
+        "samples": 182,
+        "cpuAvgPercent": 1.4,
+        "cpuP95Percent": 6.2,
+        "rssStartMb": 76.2,
+        "rssEndMb": 80.1,
+        "rssMaxMb": 80.7,
+        "heapStartMb": 23.4,
+        "heapEndMb": 25.1,
+        "loopP99MaxMs": 21.8,
+        "loopMaxMs": 25.6
+      }
+    },
+    {
+      "name": "20 utilizatori",
+      "vus": 20,
+      "think": 4,
+      "duration": "3m",
+      "thresholdsPassed": true,
+      "requests": 1288,
+      "rps": 7.2,
+      "errorRate": 0,
+      "errors": {},
+      "ops": {
+        "list": {
+          "requests": 1049,
+          "p50": 4.5,
+          "p95": 22.2,
+          "p99": 108.3,
+          "max": 175.6
+        },
+        "aggregate": {
+          "requests": 161,
+          "p50": 5.9,
+          "p95": 41.9,
+          "p99": 67.8,
+          "max": 150.4
+        },
+        "write": {
+          "requests": 78,
+          "p50": 16.4,
+          "p95": 23.4,
+          "p99": 32.9,
+          "max": 38.7
+        }
+      },
+      "resources": {
+        "samples": 184,
+        "cpuAvgPercent": 5.3,
+        "cpuP95Percent": 11,
+        "rssStartMb": 83.7,
+        "rssEndMb": 85.4,
+        "rssMaxMb": 86.6,
+        "heapStartMb": 25.9,
+        "heapEndMb": 25.9,
+        "loopP99MaxMs": 23.5,
+        "loopMaxMs": 25.2
+      }
+    },
+    {
+      "name": "40 utilizatori",
+      "vus": 40,
+      "think": 4,
+      "duration": "3m",
+      "thresholdsPassed": true,
+      "requests": 2560,
+      "rps": 14.2,
+      "errorRate": 0,
+      "errors": {},
+      "ops": {
+        "list": {
+          "requests": 2091,
+          "p50": 4.5,
+          "p95": 26.1,
+          "p99": 136.1,
+          "max": 304.5
+        },
+        "aggregate": {
+          "requests": 314,
+          "p50": 6.5,
+          "p95": 50.4,
+          "p99": 232.8,
+          "max": 327.8
+        },
+        "write": {
+          "requests": 155,
+          "p50": 15.1,
+          "p95": 25.9,
+          "p99": 49.5,
+          "max": 61.7
+        }
+      },
+      "resources": {
+        "samples": 185,
+        "cpuAvgPercent": 10.4,
+        "cpuP95Percent": 20.1,
+        "rssStartMb": 88.7,
+        "rssEndMb": 95,
+        "rssMaxMb": 95.8,
+        "heapStartMb": 27.8,
+        "heapEndMb": 30.7,
+        "loopP99MaxMs": 24,
+        "loopMaxMs": 26.7
+      }
+    },
+    {
+      "name": "saturație (40, fără pauze)",
+      "vus": 40,
+      "think": 0,
+      "duration": "2m",
+      "thresholdsPassed": true,
+      "requests": 16049,
+      "rps": 133.7,
+      "errorRate": 0,
+      "errors": {},
+      "ops": {
+        "list": {
+          "requests": 13149,
+          "p50": 294.8,
+          "p95": 428.1,
+          "p99": 482.2,
+          "max": 624.3
+        },
+        "aggregate": {
+          "requests": 1942,
+          "p50": 297.3,
+          "p95": 427.8,
+          "p99": 487.6,
+          "max": 578.6
+        },
+        "write": {
+          "requests": 958,
+          "p50": 312,
+          "p95": 527.7,
+          "p99": 585.8,
+          "max": 679.2
+        }
+      },
+      "resources": {
+        "samples": 121,
+        "cpuAvgPercent": 95.3,
+        "cpuP95Percent": 103.6,
+        "rssStartMb": 134.7,
+        "rssEndMb": 137.6,
+        "rssMaxMb": 138.8,
+        "heapStartMb": 35.1,
+        "heapEndMb": 33.8,
+        "loopP99MaxMs": 25.3,
+        "loopMaxMs": 25.9
+      }
+    }
+  ],
+  "scenarios": {
+    "rates-down-error500": {
+      "ratesRequests": 10,
+      "rates502": 10,
+      "ratesDuration": {
+        "p50": 431.5,
+        "p95": 445.1,
+        "p99": 445.1,
+        "max": 445.1
+      },
+      "boundMs": 9400,
+      "listBefore": {
+        "p50": 3.6,
+        "p95": 5.7,
+        "p99": 7.2,
+        "max": 8.3
+      },
+      "listDuring": {
+        "p50": 3.7,
+        "p95": 5.2,
+        "p99": 8.2,
+        "max": 33.4
+      },
+      "listErrorRate": 0
+    },
+    "rates-down-timeout": {
+      "ratesRequests": 10,
+      "rates502": 10,
+      "ratesDuration": {
+        "p50": 9440.9,
+        "p95": 9446.5,
+        "p99": 9446.8,
+        "max": 9446.9
+      },
+      "boundMs": 9400,
+      "listBefore": {
+        "p50": 5.2,
+        "p95": 6.7,
+        "p99": 7.3,
+        "max": 8.1
+      },
+      "listDuring": {
+        "p50": 3.4,
+        "p95": 5.8,
+        "p99": 7.6,
+        "max": 13.9
+      },
+      "listErrorRate": 0
+    },
+    "rates-burst": {
+      "requests": 20,
+      "failed": 0,
+      "externalCalls": 20,
+      "duration": {
+        "p50": 42.3,
+        "p95": 44,
+        "p99": 44,
+        "max": 44
+      }
+    },
+    "double-click": {
+      "analyses": 20,
+      "requests": 400,
+      "ok": 4,
+      "conflict": 209,
+      "other": 187,
+      "consistentAnalyses": 20
+    }
+  },
+  "serverLog": {
+    "internalErrors": 61,
+    "sqliteBusy": 244
+  }
+}

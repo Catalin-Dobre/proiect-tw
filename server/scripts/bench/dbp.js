@@ -4,9 +4,11 @@
 //
 // 1. Creează o bază nouă, scripts/bench/bench.sqlite, cu migrările, dar fără indexuri.
 // 2. O populează cu seed-ul fix (100.000 + 20.000 de rânduri).
-// 3. Rulează Q1–Q6 prin serviciul aplicației: EXPLAIN QUERY PLAN, apoi p50 și p95.
-// 4. Aplică migrarea cu indexuri și repetă pasul 3.
-// 5. Scrie rezultatele în scripts/bench/results/ (JSON și Markdown) și le afișează.
+// 3. Rulează Q1–Q10 prin serviciul aplicației: EXPLAIN QUERY PLAN, apoi p50 și p95.
+// 4. Aplică migrarea cu indexurile din M2 și repetă pasul 3.
+// 5. Aplică migrarea din M3, care le extinde cu toate coloanele, și repetă pasul 3.
+//    Q7–Q10 sunt combinațiile lente găsite de testul de încărcare (docs/capacity.md).
+// 6. Scrie rezultatele în scripts/bench/results/ (JSON și Markdown) și le afișează.
 //
 // Interogările sunt generate de codul aplicației (recordsQuery, aggregateQuery), deci planul
 // analizat e exact cel al endpointurilor. Comparați doar rulări de pe același calculator.
@@ -21,7 +23,8 @@ const HERE = import.meta.dirname;
 const SERVER_ROOT = path.resolve(HERE, '..', '..');
 const DB_FILE = path.join(HERE, 'bench.sqlite');
 const RESULTS_DIR = path.join(HERE, 'results');
-const INDEX_MIGRATION = '20261219100200-add-records-indexes.js';
+const INDEX_MIGRATION_M2 = '20261219100200-add-records-indexes.js';
+const INDEX_MIGRATION_M3 = '20261221120000-widen-records-indexes.js';
 
 const { values: args } = parseArgs({
   options: {
@@ -67,7 +70,7 @@ async function runMigrations(filter) {
   return files;
 }
 
-await runMigrations((file) => file !== INDEX_MIGRATION);
+await runMigrations((file) => file !== INDEX_MIGRATION_M2 && file !== INDEX_MIGRATION_M3);
 await sequelize.query(
   "INSERT INTO users (email, passwordHash, role) VALUES ('bench@example.com', 'x', 'admin')",
 );
@@ -91,6 +94,9 @@ const farCursor = encodeCursor({ sort: '-date', value: far.date, id: far.id, fil
 
 const LIMIT = 50;
 const Q2_FILTERS = { region: 'Vest', dateFrom: '2024-01-01', dateTo: '2024-06-30' };
+const Q7_FILTERS = { product: 'Laptop' };
+const Q8_FILTERS = { channel: 'online' };
+const Q10_FILTERS = { region: 'Vest' };
 
 const QUERIES = [
   {
@@ -131,6 +137,35 @@ const QUERIES = [
     run: () => service.aggregate(main.id, { filters: {}, groupBy: 'region', metric: 'revenue' }),
     sql: () => service.aggregateQuery(main.id, {}, 'region', 'revenue'),
   },
+  // Q7–Q10: filtre sau grupări pe coloane care lipseau din indexurile M2.
+  {
+    id: 'Q7',
+    name: 'Filtru pe produs, sortare după cantitate',
+    run: () =>
+      service.listRecords(main.id, { filters: Q7_FILTERS, sort: 'quantity', limit: LIMIT }),
+    sql: () => service.recordsQuery(main.id, Q7_FILTERS, 'quantity', null, LIMIT + 1),
+  },
+  {
+    id: 'Q8',
+    name: 'Filtru pe canal, sortare după preț',
+    run: () =>
+      service.listRecords(main.id, { filters: Q8_FILTERS, sort: '-unitPriceCents', limit: LIMIT }),
+    sql: () => service.recordsQuery(main.id, Q8_FILTERS, '-unitPriceCents', null, LIMIT + 1),
+  },
+  {
+    id: 'Q9',
+    name: 'Vânzările unui produs, pe regiune',
+    run: () =>
+      service.aggregate(main.id, { filters: Q7_FILTERS, groupBy: 'region', metric: 'revenue' }),
+    sql: () => service.aggregateQuery(main.id, Q7_FILTERS, 'region', 'revenue'),
+  },
+  {
+    id: 'Q10',
+    name: 'Vânzările unei regiuni, pe categorie',
+    run: () =>
+      service.aggregate(main.id, { filters: Q10_FILTERS, groupBy: 'category', metric: 'revenue' }),
+    sql: () => service.aggregateQuery(main.id, Q10_FILTERS, 'category', 'revenue'),
+  },
 ];
 
 // Percentila prin metoda rangului cel mai apropiat, pe valorile sortate.
@@ -166,10 +201,19 @@ const before = await measure('fără indexuri');
 const sizeBefore = await fileSize();
 
 started = performance.now();
-await runMigrations((file) => file === INDEX_MIGRATION);
-const indexMs = performance.now() - started;
+await runMigrations((file) => file === INDEX_MIGRATION_M2);
+const indexMsM2 = performance.now() - started;
 
-const after = await measure('cu indexuri');
+const m2 = await measure('indexuri M2');
+const sizeM2 = await fileSize();
+
+started = performance.now();
+await runMigrations((file) => file === INDEX_MIGRATION_M3);
+const indexMs = performance.now() - started;
+// VACUUM eliberează paginile indexurilor vechi, ca dimensiunea să fie a bazei finale.
+await sequelize.query('VACUUM');
+
+const after = await measure('indexuri M3');
 const sizeAfter = await fileSize();
 
 // Exportul: același drum ca endpointul (citire în loturi + formatare CSV), cu rezultatul
@@ -235,6 +279,15 @@ const criteria = [
     text: `${id} folosește un index acoperitor și nu e mai lentă decât fără indexuri (p50)`,
     ok: covering(after[id].plan) && after[id].p50 <= before[id].p50,
   })),
+  // Q7–Q10: fără citiri din tabel (orice acces la records e prin index acoperitor) și cel mult
+  // 50 ms la p95. Cu indexurile M2, durau 450–560 ms în testul de încărcare.
+  ...['Q7', 'Q8', 'Q9', 'Q10'].map((id) => ({
+    text: `${id} citește doar din index acoperitor și are p95 sub 50 ms`,
+    ok:
+      after[id].plan
+        .filter((line) => /^(SEARCH|SCAN) records/.test(line))
+        .every((line) => line.includes('USING COVERING INDEX')) && after[id].p95 < 50,
+  })),
   {
     // Setul principal are de 5 ori mai multe rânduri. Dacă exportul le-ar aduna, ar reține
     // de ~5 ori mai multă memorie; la streaming, ambele rețin cam un lot. Toleranța de 2 MB
@@ -250,13 +303,14 @@ const criteria = [
 const results = {
   environment,
   seed: { rows: main.rowCount, ms: Math.round(seedMs) },
-  index: { ms: Math.round(indexMs) },
-  size: { before: sizeBefore, after: sizeAfter },
+  index: { m2Ms: Math.round(indexMsM2), ms: Math.round(indexMs) },
+  size: { before: sizeBefore, m2: sizeM2, after: sizeAfter },
   export: { small: exportSmall, large: exportLarge },
   queries: QUERIES.map((q) => ({
     id: q.id,
     name: q.name,
     before: before[q.id],
+    m2: m2[q.id],
     after: after[q.id],
   })),
   criteria,
@@ -288,21 +342,23 @@ const md = [
   '',
   '## Timpi (p50 / p95)',
   '',
-  '| Interogare | Fără indexuri | Cu indexuri | Câștig la p50 |',
-  '|---|---:|---:|---:|',
+  '| Interogare | Fără indexuri | Indexuri M2 | Indexuri M3 | M3 față de fără / față de M2 (p50) |',
+  '|---|---:|---:|---:|---:|',
   ...results.queries.map(
     (q) =>
       `| ${q.id} ${q.name} | ${ms(q.before.p50)} / ${ms(q.before.p95)} | ` +
-      `${ms(q.after.p50)} / ${ms(q.after.p95)} | ${speedup(q.before.p50, q.after.p50)} |`,
+      `${ms(q.m2.p50)} / ${ms(q.m2.p95)} | ` +
+      `${ms(q.after.p50)} / ${ms(q.after.p95)} | ` +
+      `${speedup(q.before.p50, q.after.p50)} / ${speedup(q.m2.p50, q.after.p50)} |`,
   ),
   '',
-  '| | Fără indexuri | Cu indexuri |',
-  '|---|---:|---:|',
-  `| Dimensiunea bazei | ${mb(sizeBefore)} | ${mb(sizeAfter)} |`,
-  `| Seed (${main.rowCount.toLocaleString('ro-RO')} + set mic) | ${Math.round(seedMs)} ms | — |`,
-  `| Crearea indexurilor | — | ${Math.round(indexMs)} ms |`,
+  '| | Fără indexuri | Indexuri M2 | Indexuri M3 |',
+  '|---|---:|---:|---:|',
+  `| Dimensiunea bazei | ${mb(sizeBefore)} | ${mb(sizeM2)} | ${mb(sizeAfter)} |`,
+  `| Seed (${main.rowCount.toLocaleString('ro-RO')} + set mic) | ${Math.round(seedMs)} ms | — | — |`,
+  `| Crearea indexurilor | — | ${Math.round(indexMsM2)} ms | ${Math.round(indexMs)} ms |`,
   '',
-  '## Exportul CSV (citire în loturi + formatare, cu indexuri)',
+  '## Exportul CSV (citire în loturi + formatare, cu indexurile M3)',
   '',
   '| Set | Rânduri | CSV | Durată | Memorie reținută (maxim) |',
   '|---|---:|---:|---:|---:|',
@@ -321,7 +377,8 @@ const md = [
     '',
     '```text',
     `fără indexuri: ${q.before.plan.join(' | ')}`,
-    `cu indexuri:   ${q.after.plan.join(' | ')}`,
+    `indexuri M2:   ${q.m2.plan.join(' | ')}`,
+    `indexuri M3:   ${q.after.plan.join(' | ')}`,
     '```',
     '',
   ]),

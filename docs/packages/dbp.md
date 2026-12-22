@@ -156,9 +156,69 @@ Scriptul iese cu cod 1 dacă un criteriu automat nu este îndeplinit. Verificare
 - **Q5 câștigă puțin (~1,3×).** Gruparea se face după o expresie, `substr(date, 1, 7)`, deci SQLite tot construiește un B-tree temporar pentru grupuri. Timpul vine din agregarea celor 100.000 de rânduri, nu din citirea lor. Am verificat două variante: `ANALYZE` nu schimbă planul, iar indexul pe dată, forțat cu `INDEXED BY`, dă același timp (~41 ms). La 47 ms, Q5 rămâne mult sub obiectivul de 1 s, deci nu justifică o coloană calculată pentru lună sau totaluri precalculate.
 - **Prețul:** baza ocupă de circa 3 ori mai mult (6,8 → 19,9 MB), iar crearea indexurilor durează ~0,5 s, la fel ca în experimentul de la M1.
 
+## Rezultate M3: defectul găsit de testul de încărcare
+
+### Problema
+
+Testul de încărcare (`docs/capacity.md`, „Rezultate”) nu a atins obiectivul de p95 nici la 5 utilizatori: listare 636 ms, agregare 993 ms. Mediana era însă mică (10 ms și 59 ms), deci doar o parte din cereri erau lente. Am măsurat toate combinațiile de filtre (câte unul sau două, plus toate deodată) cu fiecare sortare și fiecare grupare: 143 de interogări pe setul mare. Dintre ele, 30 durau peste 100 ms, toate în jur de 450 ms.
+
+**Cauza.** Indexurile din M2 conțineau doar o parte din coloane. Când un filtru sau o grupare folosea o coloană lipsă din indexul ales (`product`, `channel`, sau `region` când se grupează după categorie), SQLite găsea rândurile setului în index, apoi citea din tabel fiecare dintre cele ~100.000 de rânduri, ca să verifice coloana lipsă. Setul mare conține ~83% din tabel, deci indexul pe `datasetId` nu restrânge aproape nimic, iar citirile din tabel, în ordinea indexului, nu în ordinea fișierului, costă de ~30 de ori mai mult decât o scanare completă. `ANALYZE` nu schimbă alegerea.
+
+Este aceeași problemă pe care experimentul de la M1 o arătase pentru agregări (indexurile compuse simple, fără coloanele de calcul). În M2 au fost acoperite doar coloanele folosite de Q1–Q6, iar combinațiile cu `product` sau `channel` nu erau în benchmark.
+
+### Alternative
+
+| Variantă | Rezultat pe cele 143 de interogări | Cost |
+|---|---|---|
+| **A. Indexuri acoperitoare complete:** cele trei indexuri recreate cu toate coloanele tabelei | listare p95 14 ms, agregare p95 15 ms (max 43 ms); niciuna peste 100 ms | baza crește cu ~8 MB (20 → 28 MB); crearea indexurilor durează 0,6 s în loc de 0,5 s |
+| **B. Scanare forțată:** în cod, pentru filtrele care nu se potrivesc cu un index, `+datasetId`, ca SQLite să nu folosească indexul | 14–17 ms pe cazurile lente | o regulă nouă în constructorul de interogări, care trebuie ținută în acord cu indexurile, și se poate strica la un index nou |
+| C. Indexuri dedicate pentru `product` și `channel` | mai rapid pe acele filtre | încă două indexuri; nu rezolvă grupările care nu se potrivesc cu indexul ales |
+| D. `ANALYZE` (statistici pentru planificator) | planul nu se schimbă | — |
+
+**Decizia: varianta A** (migrarea `server/migrations/20261221120000-widen-records-indexes.js`). Oricare index ar alege SQLite, este acoperitor, deci regula se respectă fără cod special. Detaliile sunt în ADR 0001, revizuit.
+
+### Măsurători
+
+Benchmark-ul are acum trei faze (fără indexuri, indexurile M2, indexurile M3) și patru interogări noi, Q7–Q10, exact combinațiile lente. Timpii sunt p50 / p95, prin serviciul aplicației, cu 5 rulări de încălzire și 30 măsurate:
+
+| Interogare | Fără indexuri | Indexuri M2 | Indexuri M3 |
+|---|---:|---:|---:|
+| Q1 prima pagină | 15,0 / 15,9 ms | 0,8 / 1,1 ms | 0,9 / 1,0 ms |
+| Q2 regiune + perioadă | 14,1 / 15,3 ms | 0,9 / 1,1 ms | 0,9 / 1,1 ms |
+| Q3 după 90.000 de rânduri, cursor | 13,7 / 14,8 ms | 0,8 / 1,1 ms | 0,8 / 1,1 ms |
+| Q4 sortare după cantitate | 18,2 / 19,2 ms | 14,4 / 15,2 ms | 14,4 / 15,0 ms |
+| Q5 valoare pe lună | 54,8 / 67,3 ms | 40,6 / 48,0 ms | 44,0 / 49,3 ms |
+| Q6 valoare pe regiune | 46,7 / 51,7 ms | 13,2 / 13,7 ms | 16,2 / 20,3 ms |
+| **Q7** filtru pe produs, sortare după cantitate | 13,3 / 13,9 ms | **425,7 / 464,4 ms** | 12,5 / 13,9 ms |
+| **Q8** filtru pe canal, sortare după preț | 15,3 / 16,0 ms | **435,5 / 474,4 ms** | 15,3 / 19,1 ms |
+| **Q9** vânzările unui produs, pe regiune | 13,6 / 14,4 ms | **446,3 / 502,7 ms** | 12,0 / 12,6 ms |
+| **Q10** vânzările unei regiuni, pe categorie | 15,4 / 16,3 ms | **433,5 / 473,7 ms** | 12,2 / 13,0 ms |
+
+| | Fără indexuri | Indexuri M2 | Indexuri M3 |
+|---|---:|---:|---:|
+| Dimensiunea bazei | 6,8 MB | 19,9 MB | 28,3 MB |
+| Crearea indexurilor | — | 0,46 s | 0,64 s |
+
+**Ce arată.**
+
+- **Indexurile din M2 făceau Q7–Q10 de ~30 de ori mai lente decât fără niciun index.** Un index ales greșit poate costa mai mult decât lipsa lui: SQLite a ales indexul pentru că restrânge căutarea la un set, dar fiecare rând găsit cerea apoi o citire din tabel.
+- **Cu indexurile M3, Q7–Q10 revin la ~12–15 ms**, cât o scanare completă. Ele parcurg în continuare tot setul, dar din index, fără citiri din tabel. Un index dedicat le-ar aduce sub 1 ms, dar 15 ms sunt mult sub obiectiv, deci nu adăugăm încă un index (consecvent cu Q4).
+- **Q1–Q5 rămân la fel.** Q6 este puțin mai lentă (13 → 16 ms), pentru că indexul pe regiune are acum mai multe coloane de citit.
+- **Prețul:** încă 8 MB, cam o copie în plus a tabelei, și 0,2 s la crearea indexurilor.
+
+### Criteriile de acceptare (M3)
+
+| Criteriu | Rezultat | Dovadă |
+|---|---|---|
+| Criteriile M2 (Q1–Q3 fără sortare temporară, Q5–Q6 acoperitoare, exportul fără creștere de memorie) | da | benchmark-ul, verificat automat |
+| Q7–Q10 citesc doar din index acoperitor și au p95 sub 50 ms | da | benchmark-ul, verificat automat |
+| Nicio listare (filtre × sortări, cu și fără cursor) și nicio agregare (filtre × grupări) nu citește din tabel | da | `server/tests/datasets/indexes.test.js`: planul de execuție verificat pentru toate combinațiile |
+| Defectul este prins de test | da | același fișier: cu indexurile M2, filtrul pe produs citește din tabel, iar testul o constată |
+
 ## Limite
 
 - SQLite permite un singur scriitor la un moment dat. Seed-ul blochează alte scrieri cât rulează.
 - Datele sintetice au o distribuție uniformă. Pe date reale, unele regiuni sau categorii ar putea domina, iar câștigul ar fi diferit.
-- Combinațiile rare de filtre (de exemplu doar `product`) nu au index dedicat și pot citi o parte mare din set.
+- Filtrele fără index dedicat (`product`, `channel`, sau sortarea după cantitate ori preț) parcurg tot setul din index: ~12–15 ms la 100.000 de rânduri. Timpul crește liniar cu numărul de rânduri; la ~3 milioane de rânduri ar ajunge la obiectivul de 500 ms.
+- Indexurile acoperitoare complete țin, practic, încă o copie a tabelei în fiecare index. O coloană nouă în `records` trebuie adăugată și în indexuri, altfel defectul revine; testul din `indexes.test.js` ar pica.
 - Garanția de paginare este valabilă dacă datele nu se modifică în timpul parcurgerii.

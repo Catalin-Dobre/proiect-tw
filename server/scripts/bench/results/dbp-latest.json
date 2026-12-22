@@ -1,6 +1,6 @@
 {
   "environment": {
-    "date": "2026-12-20T10:40:11.395Z",
+    "date": "2026-12-21T18:54:04.909Z",
     "cpu": "AMD Ryzen 5 7535HS with Radeon Graphics (12 fire)",
     "memory": "15 GB",
     "os": "Windows_NT 10.0.26300 x64",
@@ -9,12 +9,12 @@
     "runs": 30,
     "warmup": 5
   },
-  "seed": { "rows": 100000, "ms": 1524 },
-  "index": { "ms": 508 },
-  "size": { "before": 7114752, "after": 20877312 },
+  "seed": { "rows": 100000, "ms": 1530 },
+  "index": { "m2Ms": 462, "ms": 644 },
+  "size": { "before": 7135232, "m2": 20897792, "after": 29708288 },
   "export": {
-    "small": { "rows": 20000, "mb": 1.39, "ms": 137, "retainedMb": 0.19 },
-    "large": { "rows": 100000, "mb": 6.84, "ms": 928, "retainedMb": 0.27 }
+    "small": { "rows": 20000, "mb": 1.39, "ms": 103, "retainedMb": 0.25 },
+    "large": { "rows": 100000, "mb": 6.84, "ms": 509, "retainedMb": 0.26 }
   },
   "queries": [
     {
@@ -22,13 +22,18 @@
       "name": "Prima pagină, sortată după dată",
       "before": {
         "plan": ["SCAN records", "USE TEMP B-TREE FOR ORDER BY"],
-        "p50": 14.99,
-        "p95": 17.64
+        "p50": 14.96,
+        "p95": 15.89
+      },
+      "m2": {
+        "plan": ["SEARCH records USING INDEX idx_records_dataset_date (datasetId=?)"],
+        "p50": 0.79,
+        "p95": 1.11
       },
       "after": {
-        "plan": ["SEARCH records USING INDEX idx_records_dataset_date (datasetId=?)"],
-        "p50": 0.95,
-        "p95": 1.11
+        "plan": ["SEARCH records USING COVERING INDEX idx_records_dataset_date (datasetId=?)"],
+        "p50": 0.87,
+        "p95": 1.01
       }
     },
     {
@@ -36,15 +41,22 @@
       "name": "Regiune + perioadă, sortată după dată",
       "before": {
         "plan": ["SCAN records", "USE TEMP B-TREE FOR ORDER BY"],
-        "p50": 15.85,
-        "p95": 23.48
+        "p50": 14.07,
+        "p95": 15.27
       },
-      "after": {
+      "m2": {
         "plan": [
           "SEARCH records USING INDEX idx_records_dataset_region_date (datasetId=? AND region=? AND date>? AND date<?)"
         ],
-        "p50": 1.14,
-        "p95": 1.59
+        "p50": 0.92,
+        "p95": 1.12
+      },
+      "after": {
+        "plan": [
+          "SEARCH records USING COVERING INDEX idx_records_dataset_region_date (datasetId=? AND region=? AND date>? AND date<?)"
+        ],
+        "p50": 0.88,
+        "p95": 1.14
       }
     },
     {
@@ -52,13 +64,20 @@
       "name": "Pagină după 90.000 de rânduri (cursor)",
       "before": {
         "plan": ["SCAN records", "USE TEMP B-TREE FOR ORDER BY"],
-        "p50": 20.84,
-        "p95": 29.72
+        "p50": 13.72,
+        "p95": 14.8
+      },
+      "m2": {
+        "plan": ["SEARCH records USING INDEX idx_records_dataset_date (datasetId=? AND date<?)"],
+        "p50": 0.84,
+        "p95": 1.12
       },
       "after": {
-        "plan": ["SEARCH records USING INDEX idx_records_dataset_date (datasetId=? AND date<?)"],
-        "p50": 0.99,
-        "p95": 1.35
+        "plan": [
+          "SEARCH records USING COVERING INDEX idx_records_dataset_date (datasetId=? AND date<?)"
+        ],
+        "p50": 0.8,
+        "p95": 1.1
       }
     },
     {
@@ -66,16 +85,24 @@
       "name": "Sortare după cantitate",
       "before": {
         "plan": ["SCAN records", "USE TEMP B-TREE FOR ORDER BY"],
-        "p50": 19.44,
-        "p95": 22.39
+        "p50": 18.2,
+        "p95": 19.23
       },
-      "after": {
+      "m2": {
         "plan": [
           "SEARCH records USING INDEX idx_records_dataset_category_date (datasetId=?)",
           "USE TEMP B-TREE FOR ORDER BY"
         ],
-        "p50": 16.3,
-        "p95": 24.09
+        "p50": 14.42,
+        "p95": 15.22
+      },
+      "after": {
+        "plan": [
+          "SEARCH records USING COVERING INDEX idx_records_dataset_category_date (datasetId=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "p50": 14.43,
+        "p95": 14.96
       }
     },
     {
@@ -83,16 +110,24 @@
       "name": "Valoarea vânzărilor pe lună",
       "before": {
         "plan": ["SCAN records", "USE TEMP B-TREE FOR GROUP BY"],
-        "p50": 60.82,
-        "p95": 77.73
+        "p50": 54.77,
+        "p95": 67.34
+      },
+      "m2": {
+        "plan": [
+          "SEARCH records USING COVERING INDEX idx_records_dataset_category_date (datasetId=?)",
+          "USE TEMP B-TREE FOR GROUP BY"
+        ],
+        "p50": 40.55,
+        "p95": 47.96
       },
       "after": {
         "plan": [
           "SEARCH records USING COVERING INDEX idx_records_dataset_category_date (datasetId=?)",
           "USE TEMP B-TREE FOR GROUP BY"
         ],
-        "p50": 46.96,
-        "p95": 59.85
+        "p50": 44.01,
+        "p95": 49.29
       }
     },
     {
@@ -100,15 +135,114 @@
       "name": "Valoarea vânzărilor pe regiune",
       "before": {
         "plan": ["SCAN records", "USE TEMP B-TREE FOR GROUP BY"],
-        "p50": 48.41,
-        "p95": 52.97
+        "p50": 46.72,
+        "p95": 51.67
+      },
+      "m2": {
+        "plan": [
+          "SEARCH records USING COVERING INDEX idx_records_dataset_region_date (datasetId=?)"
+        ],
+        "p50": 13.23,
+        "p95": 13.68
       },
       "after": {
         "plan": [
           "SEARCH records USING COVERING INDEX idx_records_dataset_region_date (datasetId=?)"
         ],
-        "p50": 16.01,
-        "p95": 21.2
+        "p50": 16.2,
+        "p95": 20.27
+      }
+    },
+    {
+      "id": "Q7",
+      "name": "Filtru pe produs, sortare după cantitate",
+      "before": {
+        "plan": ["SCAN records", "USE TEMP B-TREE FOR ORDER BY"],
+        "p50": 13.27,
+        "p95": 13.9
+      },
+      "m2": {
+        "plan": [
+          "SEARCH records USING INDEX idx_records_dataset_category_date (datasetId=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "p50": 425.66,
+        "p95": 464.36
+      },
+      "after": {
+        "plan": [
+          "SEARCH records USING COVERING INDEX idx_records_dataset_category_date (datasetId=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "p50": 12.5,
+        "p95": 13.86
+      }
+    },
+    {
+      "id": "Q8",
+      "name": "Filtru pe canal, sortare după preț",
+      "before": {
+        "plan": ["SCAN records", "USE TEMP B-TREE FOR ORDER BY"],
+        "p50": 15.29,
+        "p95": 15.95
+      },
+      "m2": {
+        "plan": [
+          "SEARCH records USING INDEX idx_records_dataset_category_date (datasetId=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "p50": 435.45,
+        "p95": 474.37
+      },
+      "after": {
+        "plan": [
+          "SEARCH records USING COVERING INDEX idx_records_dataset_category_date (datasetId=?)",
+          "USE TEMP B-TREE FOR ORDER BY"
+        ],
+        "p50": 15.27,
+        "p95": 19.06
+      }
+    },
+    {
+      "id": "Q9",
+      "name": "Vânzările unui produs, pe regiune",
+      "before": {
+        "plan": ["SCAN records", "USE TEMP B-TREE FOR GROUP BY"],
+        "p50": 13.59,
+        "p95": 14.44
+      },
+      "m2": {
+        "plan": ["SEARCH records USING INDEX idx_records_dataset_region_date (datasetId=?)"],
+        "p50": 446.31,
+        "p95": 502.65
+      },
+      "after": {
+        "plan": [
+          "SEARCH records USING COVERING INDEX idx_records_dataset_region_date (datasetId=?)"
+        ],
+        "p50": 12.03,
+        "p95": 12.64
+      }
+    },
+    {
+      "id": "Q10",
+      "name": "Vânzările unei regiuni, pe categorie",
+      "before": {
+        "plan": ["SCAN records", "USE TEMP B-TREE FOR GROUP BY"],
+        "p50": 15.43,
+        "p95": 16.27
+      },
+      "m2": {
+        "plan": ["SEARCH records USING INDEX idx_records_dataset_category_date (datasetId=?)"],
+        "p50": 433.48,
+        "p95": 473.72
+      },
+      "after": {
+        "plan": [
+          "SEARCH records USING COVERING INDEX idx_records_dataset_category_date (datasetId=?)"
+        ],
+        "p50": 12.21,
+        "p95": 13.01
       }
     }
   ],
@@ -124,8 +258,12 @@
       "text": "Q6 folosește un index acoperitor și nu e mai lentă decât fără indexuri (p50)",
       "ok": true
     },
+    { "text": "Q7 citește doar din index acoperitor și are p95 sub 50 ms", "ok": true },
+    { "text": "Q8 citește doar din index acoperitor și are p95 sub 50 ms", "ok": true },
+    { "text": "Q9 citește doar din index acoperitor și are p95 sub 50 ms", "ok": true },
+    { "text": "Q10 citește doar din index acoperitor și are p95 sub 50 ms", "ok": true },
     {
-      "text": "Exportul a 100.000 de rânduri nu crește memoria proporțional (0,19 MB la 20.000 de rânduri, 0,27 MB la 100.000)",
+      "text": "Exportul a 100.000 de rânduri nu crește memoria proporțional (0,25 MB la 20.000 de rânduri, 0,26 MB la 100.000)",
       "ok": true
     }
   ]

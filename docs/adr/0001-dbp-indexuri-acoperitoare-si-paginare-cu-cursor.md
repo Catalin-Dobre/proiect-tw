@@ -1,6 +1,6 @@
 # ADR 0001: Indexuri acoperitoare și paginare cu cursor pentru `records`
 
-- **Status:** acceptat (M2)
+- **Status:** acceptat (M2), revizuit în M3: indexurile au acum toate coloanele (vezi „Revizuirea din M3”)
 - **Pachet:** DBP — interogări și volum de date
 - **Responsabil:** Vali
 - **Detalii:** [`docs/packages/dbp.md`](../packages/dbp.md); măsurătorile în [`server/scripts/bench/results/dbp-latest.md`](../../server/scripts/bench/results/dbp-latest.md)
@@ -23,12 +23,12 @@ Avantajele și dezavantajele fiecărei variante sunt în `docs/packages/dbp.md`,
 
 ## Decizia
 
-1. **Trei indexuri compuse acoperitoare** pe `records`, într-o migrare separată (`server/migrations/20261219100200-add-records-indexes.js`):
+1. **Trei indexuri compuse acoperitoare** pe `records`, în migrări separate. În M2 (`server/migrations/20261219100200-add-records-indexes.js`):
    - `(datasetId, date, id, channel, quantity, unitPriceCents)`
    - `(datasetId, region, date, id, quantity, unitPriceCents)`
    - `(datasetId, category, date, id, quantity, unitPriceCents)`
 
-   Coloanele până la `id` servesc filtrarea și ordinea stabilă. Cele de după `id` permit calculul agregărilor doar din index.
+   Coloanele până la `id` servesc filtrarea și ordinea stabilă. Cele de după `id` permit calculul agregărilor doar din index. **În M3** (`20261221120000-widen-records-indexes.js`) fiecare index a primit toate celelalte coloane ale tabelei; motivul este în „Revizuirea din M3”.
 2. **Paginare cu cursor**, ordonată după (coloana de sortare, `id`), în aceeași direcție. Cursorul conține ultima valoare, ultimul `id`, sortarea și o amprentă SHA-256 a filtrelor. Un cursor folosit cu alte filtre sau cu altă sortare dă 400, nu o pagină greșită. Rândul în plus (`LIMIT n + 1`) arată dacă mai urmează o pagină, fără o numărare separată.
 3. **Agregarea în SQL** (`GROUP BY`), cu expresiile pentru grupare și metrică luate dintr-o listă fixă, nu din cerere.
 4. **Exportul citește în loturi de 1.000**, cu aceeași interogare ca listarea, și scrie fiecare lot în răspuns, cu backpressure (`drain`).
@@ -61,12 +61,26 @@ Planurile de execuție confirmă alegerea: Q1–Q3 folosesc indexul, fără `USE
 
 **Verificarea testelor prin mutații.** Am stricat pe rând 11 reguli din cod și fiecare a fost prinsă de cel puțin un test. Exemple: fără `id` ca departajare la sortare, `<=` în loc de `<` la cursor, cursorul fără amprenta filtrelor, exportul fără filtre. Criteriul de memorie din benchmark a fost verificat la fel. Prima lui variantă măsura heap-ul fără să forțeze colectarea gunoiului și nu a prins un export care citea totul dintr-o bucată. Varianta corectată măsoară memoria reținută după fiecare lot și prinde acest caz (25 MB în loc de 0,27 MB).
 
+## Revizuirea din M3
+
+**Ce a arătat testul de încărcare.** Cu 5 utilizatori, p95 era 636 ms la listare și 993 ms la agregare, peste obiectiv, deși mediana era 10 ms și 59 ms. Cauza: combinațiile cu un filtru sau o grupare pe o coloană lipsă din indexul ales (`product`, `channel`, `region` grupat după categorie). SQLite găsea rândurile setului în index și citea apoi din tabel fiecare rând, ~100.000 de citiri în ordinea indexului. O astfel de interogare dura ~450 ms, de ~30 de ori mai mult decât fără niciun index. Benchmark-ul M2 nu le prindea, pentru că Q1–Q6 foloseau doar coloanele deja incluse.
+
+**Alternative.** (A) Indexuri acoperitoare complete; (B) scanare forțată din cod (`+datasetId`) când filtrul nu se potrivește cu un index; (C) indexuri dedicate pentru `product` și `channel`; (D) `ANALYZE`. D nu schimbă planul. C nu rezolvă grupările nepotrivite. B dă aceiași timpi ca A, dar adaugă o regulă în constructorul de interogări care trebuie ținută în acord cu indexurile.
+
+**Decizia: A.** Fiecare index conține toate coloanele tabelei, deci oricare index ar alege SQLite, interogarea se calculează doar din index. Numele indexurilor rămân aceleași, iar migrarea are `down`, care revine la varianta M2.
+
+**Experimentul.** Pe 143 de combinații (filtre × sortări × grupări), pe setul de 100.000 de rânduri: listare p95 445 → 14 ms, agregare p95 449 → 15 ms, maxim 462 → 43 ms. În benchmark, Q7–Q10 (exact aceste combinații) trec de la 426–446 ms la 12–15 ms (p50). Q1–Q5 rămân la fel, iar Q6 crește de la 13 la 16 ms. Baza crește de la 19,9 la 28,3 MB.
+
+**Testele.** `server/tests/datasets/indexes.test.js` verifică planul de execuție pentru toate combinațiile de filtre cu toate sortările (cu și fără cursor) și toate grupările. Niciun acces la `records` nu trebuie să fie în afara unui index acoperitor. Același fișier verifică și că, revenind la indexurile M2, filtrul pe produs citește din nou din tabel, deci testul chiar prinde defectul. Benchmark-ul verifică automat Q7–Q10.
+
+**Ce rămâne.** Filtrele fără index dedicat parcurg tot setul din index (~12–15 ms la 100.000 de rânduri), deci timpul crește liniar cu volumul. O coloană nouă în `records` trebuie adăugată și în indexuri. Efectul sub sarcină este în `docs/capacity.md`, „Rezultate”.
+
 ## Consecințe și limite
 
-- **Spațiu și scriere:** baza e de ~3 ori mai mare, iar inserarea e mai lentă. Este acceptabil, pentru că datele se încarcă rar (seed) și se citesc des.
+- **Spațiu și scriere:** baza e de ~4 ori mai mare (6,8 → 28,3 MB, cu indexurile M3), iar inserarea e mai lentă. Este acceptabil, pentru că datele se încarcă rar (seed) și se citesc des.
 - **Fără salt la pagina N.** Cursorul permite doar „pagina următoare”. Interfața va oferi derulare sau „încarcă mai mult”, nu numere de pagină.
 - **Garanția de paginare** e valabilă cât timp datele nu se modifică în timpul parcurgerii. În M2, înregistrările se adaugă doar prin seed.
 - **Q5 (grupare pe lună)** câștigă puțin, pentru că gruparea după `substr(date, 1, 7)` cere tot un B-tree temporar. Nici `ANALYZE`, nici forțarea indexului pe dată nu schimbă timpul (~41–47 ms). O coloană calculată pentru lună, cu index, ar fi următorul pas, dar nu e necesară la obiectivul de 1 s.
-- **Combinațiile rare de filtre** (de exemplu doar `product`) nu au index dedicat și pot citi o mare parte din set.
-- **Concurența** (20 de utilizatori simultani) nu e măsurată aici, ci la M3, prin testul de încărcare. SQLite are un singur scriitor la un moment dat.
+- **Combinațiile fără index dedicat** (de exemplu doar `product`) parcurg tot setul, dar din index, nu din tabel: ~12–15 ms la 100.000 de rânduri (revizuirea din M3).
+- **Concurența** se măsoară prin testul de încărcare (`loadtest/`, rezultatele în `docs/capacity.md`). Toate citirile trec prin aceeași conexiune SQLite, deci o interogare lentă le întârzie pe celelalte; de aceea, sub sarcină, defectul din M3 se vedea mult mai tare decât în benchmark. SQLite are un singur scriitor la un moment dat.
 - **Măsurătorile depind de calculator.** Se compară doar rulări de pe aceeași mașină.
