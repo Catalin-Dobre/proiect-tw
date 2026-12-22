@@ -50,6 +50,77 @@ Erorile ajung la un singur middleware, care produce formatul comun. Un modul fol
 - **Cursul valutar se obține înainte de primul byte trimis.** Dacă serviciul extern cade, clientul primește o eroare clară, nu un fișier incomplet.
 - **Pentru WRK (M3)**, clientul poate lua setul de date prin export, într-o singură cerere, în loc de 1.000 de pagini a câte 100 de rânduri.
 
+## Frontend
+
+Interfața este o aplicație React cu o singură pagină (SPA), construită cu Vite, în `client/`. La fel ca serverul, este împărțită pe zone: fiecare membru al echipei are folderul lui în `client/src/features/`, iar cadrul comun leagă paginile automat.
+
+### Structura
+
+| Folder sau fișier | Rol | Responsabil |
+|---|---|---|
+| `src/main.jsx`, `src/App.jsx`, `src/index.css` | Pornirea aplicației, rutarea (React Router) și stilurile de bază | Catalin |
+| `src/app/` | Cadrul: sesiunea (`AuthProvider`), protecția paginilor (`RouteGuard`), antetul cu meniul (`Layout`), descoperirea paginilor (`featureRoutes.js`, `routing.js`), paginile 404 și „acces interzis”, `ErrorBoundary` | Catalin |
+| `src/api/client.js` | Singurul client HTTP: `api(path, { method, body, signal })` și `ApiError`. Nu îl modifică nimeni | comun |
+| `src/features/auth/`, `users/`, `review/` | Login, înregistrare, administrarea utilizatorilor, coada de revizuire a analizelor | Catalin |
+| `src/features/datasets/` | Catalogul, explorarea cu paginare pe cursor, agregările cu grafic, exportul CSV, administrarea seturilor | Vali |
+| `src/features/analyses/`, `src/compute/`, `src/workers/` | Analizele salvate; modulul de calcul și Web Worker-ul pentru pachetul WRK | Alexandru |
+| `e2e/<zona>.spec.js` | Testele E2E (Playwright), câte un flux pentru fiecare zonă | fiecare pe al lui |
+
+Fiecare zonă conține: `routes.jsx` (paginile ei), `api.js` (apelurile către server, prin `api()`), componentele paginilor, un fișier CSS cu clase prefixate (de exemplu `ds-` la datasets) și testele Vitest. Între zone nu există componente comune și nici importuri: puțină duplicare, în schimb nimeni nu așteaptă codul altcuiva.
+
+### Cum se leagă paginile
+
+```mermaid
+flowchart LR
+    zones["features/*/routes.jsx<br/>{ path, element, label, role, public }"]
+    glob["featureRoutes.js<br/>import.meta.glob + collectRoutes"]
+    menu["menuFor(routes, user)<br/>meniul din antet"]
+    guard["RouteGuard<br/>accessFor(route, user)"]
+    page["pagina zonei"]
+    me["GET /api/auth/me"]
+    zones --> glob
+    glob --> menu
+    glob --> guard
+    me -->|"utilizatorul sau null"| guard
+    guard -->|"show"| page
+    guard -->|"login"| login["/login"]
+    guard -->|"forbidden"| forbidden["acces interzis"]
+```
+
+- **Descoperirea.** `featureRoutes.js` găsește la build toate fișierele `features/*/routes.jsx` cu `import.meta.glob`. Fiecare exportă implicit un tablou `{ path, element, label?, role?, public? }`. O zonă nouă își adaugă paginile doar în fișierul ei, fără să modifice cadrul.
+- **Validarea.** `collectRoutes` verifică fiecare pagină: adresa începe cu `/`, are `element`, iar rolul este cunoscut. Adresele `/` și `*` sunt rezervate cadrului, iar o adresă nu poate fi folosită de două zone. O pagină greșită se sare și apare în consolă, fără să oprească aplicația.
+- **Meniul** conține doar paginile cu `label` pe care utilizatorul le poate deschide: întâi cele obișnuite, apoi cele de admin. Neautentificat, vede doar paginile publice (`/login`, `/register`).
+- **Accesul.** `RouteGuard` trimite utilizatorul neautentificat la login, păstrând adresa cerută, și arată „acces interzis” pentru o pagină a altui rol. Adminul vede toate paginile. **Rolul din interfață decide doar ce se afișează.** Dreptul real îl verifică serverul la fiecare cerere, deci o pagină deschisă direct, prin adresă, primește tot 403 de la API.
+- **Sesiunea.** Cookie-ul de sesiune este `httpOnly`, deci clientul nu îl poate citi. `AuthProvider` află utilizatorul curent cu `GET /api/auth/me`: 401 înseamnă neautentificat, orice altă eroare afișează „serverul nu răspunde”, cu buton de reîncercare.
+- **Erorile de afișare.** `ErrorBoundary` învelește fiecare pagină: o eroare într-o zonă nu golește aplicația, iar meniul rămâne. Se resetează la schimbarea adresei.
+
+### Reguli pentru paginile zonelor
+
+- **Toate cererile trec prin `api()`**, care întoarce `data` din răspuns și transformă formatul comun de eroare în `ApiError` (cu `status`, `code`, `details`). Excepția este exportul CSV, al cărui răspuns nu este JSON. `features/datasets/api.js` îl cere cu `fetch` și citește eroarea în același format, ca un 502 să apară ca mesaj în pagină, nu ca fișier stricat.
+- **Fiecare pagină are stări de încărcare, eroare și „niciun rezultat”.** Mesajele pornesc de la status: 401 cere autentificare, 403 spune că lipsește dreptul, iar la 409 și 502 mesajul depinde de operație.
+- **Cererile vechi se anulează** cu `AbortController`. Un răspuns venit târziu, de exemplu după schimbarea filtrelor, nu suprascrie rezultatul curent.
+- **Logica fără React se scrie separat** (de exemplu `features/datasets/query.js`: parametrii, paginarea cu cursor, formatarea sumelor) și se testează cu Vitest în Node. Fluxurile complete, prin browser, le acoperă testele E2E.
+- **Sumele** vin în subunități întregi și se împart la 100 doar la afișare, cu codul monedei (`14.999,99 EUR`).
+- **Responsivitate:** grile care se rearanjează pe ecran îngust, tabele cu derulare orizontală, iar meniul din antet se deschide dintr-un buton pe telefon.
+
+### Dezvoltare și producție
+
+| | Dezvoltare | Producție |
+|---|---|---|
+| Cine servește interfața | Vite (`npm run dev` în `client/`), pe portul 5173 | Express, din `client/dist` (`npm run build` în `client/`, apoi serverul cu `NODE_ENV=production`) |
+| Cererile `/api` | Vite le trimite (proxy) la serverul Express, implicit pe portul 3000 | Același server Express |
+| Origini | Una singură pentru browser, prin proxy | Una singură |
+
+- **O singură origine** înseamnă că cookie-ul de sesiune (`SameSite=Strict`, iar în producție și `Secure`) funcționează fără CORS (`docs/security.md`).
+- **În producție**, `server/src/middleware/serveClient.js` servește fișierele construite. Cele din `assets/` au hash în nume și se păstrează în cache un an, iar `index.html` nu se păstrează în cache, ca o versiune nouă să fie văzută imediat.
+- **Rutarea SPA.** Orice cerere `GET` care nu este sub `/api` și nu cere un fișier primește `index.html`, iar rutarea o face React (de exemplu `/datasets/1`). `/api` răspunde mereu cu JSON, inclusiv la 404. Dacă interfața nu este construită, serverul nu pornește în producție și spune ce comandă lipsește.
+
+### Limite
+
+- Paginile din `datasets` folosesc linkuri obișnuite (`<a href>`) și își citesc id-ul din adresă, fără React Router, ca zona să nu depindă de cadru. Consecința: trecerea din catalog la un set reîncarcă aplicația, inclusiv verificarea sesiunii. Este rapid, dar nu păstrează starea între pagini.
+- Testele unitare ale clientului nu randează componente React (rulează în Node, fără DOM). Interacțiunea din pagini este verificată de testele E2E.
+- Biblioteca de grafice (Recharts) mărește pachetul JavaScript: Vite avertizează că fișierul principal trece de 500 kB. Încărcarea paginilor la cerere (`import()` dinamic) l-ar împărți.
+
 ## Schema bazei de date
 
 SGBD: SQLite, accesat prin Sequelize. Toate cheile primare sunt `INTEGER PRIMARY KEY`.
