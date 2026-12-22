@@ -6,11 +6,11 @@ inspecție, defect/limitare sau verificare, remediere, rezultat).
 
 ## Rezumatul instrumentelor folosite de echipă
 
-| Membru    | Instrument                        | Folosit pentru                                                                      |
-| --------- | --------------------------------- | ----------------------------------------------------------------------------------- |
-| Catalin   | Claude Code (model Claude Opus)   | Scheletul backend, autentificarea și rolurile, testele și verificarea lor           |
-| Vali      | Claude Code (model Claude Opus)   | Seed-ul, API-ul pentru seturi de date, benchmark-ul DBP, testele și verificarea lor |
-| Alexandru | Claude Code (model Claude Opus)   | Analize, stări, integrare externă, teste, documente                                 |
+| Membru    | Instrument                      | Folosit pentru                                                                                                        |
+| --------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Catalin   | Claude Code (model Claude Opus) | Scheletul backend, autentificarea și rolurile, testele și verificarea lor                                             |
+| Vali      | Claude Code (model Claude Opus) | Seed-ul, API-ul și interfața pentru seturi de date, benchmark-ul DBP, testul de încărcare, testele și verificarea lor |
+| Alexandru | Claude Code (model Claude Opus) | Analize, stări, integrare externă, teste, documente                                                                   |
 
 Mod de lucru: agentul propune modificările pe un branch separat; fiecare membru inspectează
 diferențele, rulează testele și comenzile, apoi integrează prin pull request revizuit de un
@@ -75,41 +75,46 @@ se face **exact o** comparație bcrypt (`vi.spyOn(bcrypt, 'compare')`).
 testele trec în continuare, ele nu o verifică. La cerințele de securitate trebuie testat și
 ce face codul (aici, numărul de comparații bcrypt), nu doar ce răspunde.
 
-### Valentin: testul pentru memoria exportului trecea chiar și cu exportul stricat
+### Valentin: indexurile din M2 erau mai lente decât lipsa lor
 
-**Cerință.** Exportul CSV nu are voie să încarce tot setul de date în memorie (F4.5 din
-`docs/requirements.md`). Pentru pachetul DBP trebuia să arăt și cu cifre că memoria nu crește
-odată cu numărul de rânduri exportate.
+**Cerință.** Pachetul DBP cere ca listările să răspundă în sub 500 ms, iar agregările în sub 1 s,
+la p95, cu 20 de utilizatori simultani (`docs/capacity.md`). La M2 am adăugat indexuri pe tabela
+de vânzări și am arătat cu un benchmark că interogările devin mult mai rapide.
 
-**Intervenția agentului.** Agentul a scris scriptul de benchmark (`server/scripts/bench/dbp.js`).
-Pe lângă timpii interogărilor, scriptul rula exportul pe setul mic (20.000 de rânduri) și pe cel
-mare (100.000) și compara cât a crescut memoria în fiecare caz. Rezultatul ieșea cam 27 MB în
-ambele cazuri, așa că verificarea trecea.
+**Intervenția agentului.** Agentul a propus cele trei indexuri și a scris benchmark-ul, care
+măsura șase interogări (Q1–Q6) înainte și după indexuri. Toate ieșeau mai rapide sau la fel, iar
+toate criteriile treceau. La M3, tot agentul a scris testul de încărcare cu k6.
 
-**Inspecție și verificare.** Faptul că valorile erau aproape identice mi s-a părut suspect, așa
-că am verificat dacă testul poate pica. Am stricat intenționat exportul, ca să citească toate
-rândurile dintr-o dată, adică exact greșeala pe care testul trebuia să o prindă. Testul a trecut
-în continuare.
+**Inspecție și verificare.** Testul de încărcare nu a atins obiectivul nici măcar la 5
+utilizatori: jumătate dintre cereri răspundeau în 10 ms, dar cele mai lente ajungeau la peste
+600 ms. O diferență atât de mare mi-a spus că problema nu e serverul în general, ci doar anumite
+cereri. Am cerut să se măsoare separat fiecare combinație de filtre, sortare și grupare, 143 în
+total, în loc de cele șase alese la M2.
 
-**Defect găsit.** Scriptul măsura memoria fără să aștepte curățarea ei. Node nu eliberează
-imediat memoria nefolosită, ci din când în când, așa că cei ~27 MB arătau doar când are loc
-curățarea, nu cât păstrează efectiv exportul. În plus, pragul ales era prea permisiv: și cu
-exportul stricat, memoria doar se dubla, iar pragul accepta o dublare.
+**Defect găsit.** 30 de combinații durau în jur de 450 ms, de exemplu filtrul pe produs sau pe
+canal. Indexurile conțineau doar o parte din coloane. Când filtrul folosea o coloană lipsă din
+index, baza de date găsea rândurile în index, dar apoi mai citea din tabel fiecare dintre cele
+100.000 de rânduri, pe rând. Așa, aceste interogări ajungeau de vreo 30 de ori mai lente decât
+dacă n-ar fi existat deloc indexuri. Benchmark-ul de la M2 nu a prins asta, pentru că niciuna
+dintre cele șase interogări nu folosea coloanele lipsă. Măsura bine, dar doar ce îi dădusem să
+măsoare.
 
-**Remediere.** Am cerut ca scriptul să forțeze curățarea memoriei după fiecare lot de rânduri și
-să măsoare doar ce rămâne ocupat. Pragul l-am făcut mai strict: setul mare are voie să ocupe cel
-mult cu 2 MB mai mult decât cel mic. Dacă scriptul e pornit fără opțiunea care permite această
-curățare (`--expose-gc`), se oprește cu un mesaj, în loc să dea un rezultat greșit.
+**Remediere.** Am comparat patru variante și am ales-o pe cea mai simplă: indexuri cu toate
+coloanele, ca baza de date să nu mai aibă nevoie de tabel, indiferent ce index alege. Am adăugat
+în benchmark exact combinațiile lente (Q7–Q10) și am cerut un test care verifică, pentru toate
+combinațiile, că nicio interogare nu mai citește din tabel. Apoi am verificat că testul chiar
+prinde problema: cu indexurile vechi, pică.
 
-**Rezultat.** Cu exportul corect, memoria rămâne sub 0,3 MB, indiferent dacă export 20.000 sau
-100.000 de rânduri. Cu exportul stricat, ajunge la 25 MB pentru 100.000 de rânduri, iar acum
-testul pică, așa cum trebuie. Am verificat și pe serverul pornit: exportul complet al celor
-100.000 de rânduri a crescut memoria cu doar 0,2 MB.
+**Rezultat.** Interogările lente au coborât de la ~450 ms la ~13 ms. În testul de încărcare, la
+20 de utilizatori, cele mai lente listări au scăzut de la 1.005 ms la 22 ms, iar serverul duce
+acum de 12 ori mai multe cereri pe secundă (de la 11 la 134). Costul este o bază de date cu
+8 MB mai mare.
 
-**Ce am învățat.** Nu e suficient ca un test să treacă; trebuie să știu că ar pica dacă codul ar
-fi greșit. Cel mai simplu mod de a afla asta e să stric codul intenționat și să văd ce se
-întâmplă. Am mai întâlnit aceeași problemă la un test pentru exportul în altă monedă, care trecea
-dintr-un motiv greșit, și l-am corectat la fel.
+**Ce am învățat.** Un benchmark arată doar ce pui în el. Dacă aleg doar cazurile despre care
+știu deja că merg, rezultatul va ieși bine. Testul de încărcare, cu cereri alese la întâmplare,
+a găsit ce nu căutasem. Un index nu ajută automat: unul potrivit doar pe jumătate poate
+costa mai mult decât lipsa lui. Și nu e suficient ca un test să treacă; trebuie să știu că ar
+pica dacă problema ar reveni, de aceea am verificat testul nou pe indexurile vechi.
 
 ### Alexandru: un test de concurență care nu putea trece pe baza de date din teste
 
