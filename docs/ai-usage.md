@@ -6,25 +6,26 @@ inspecție, defect/limitare sau verificare, remediere, rezultat).
 
 ## Rezumatul instrumentelor folosite de echipă
 
-| Membru    | Instrument                      | Folosit pentru                                                                                                        |
-| --------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Catalin   | Claude Code (model Claude Opus) | Scheletul backend, autentificarea și rolurile, testele și verificarea lor                                             |
-| Vali      | Claude Code (model Claude Opus) | Seed-ul, API-ul și interfața pentru seturi de date, benchmark-ul DBP, testul de încărcare, testele și verificarea lor |
-| Alexandru | Claude Code (model Claude Opus) | Analize, stări, integrare externă, teste, documente                                                                   |
+| Membru    | Instrument                      | Folosit pentru                                                                                                                                                                |
+| --------- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Catalin   | Claude Code (model Claude Opus) | Scheletul backend, autentificarea și rolurile, cadrul interfeței, paginile de conturi și administrare, modul producție, testele E2E, documentația, testele și verificarea lor |
+| Vali      | Claude Code (model Claude Opus) | Seed-ul, API-ul și interfața pentru seturi de date, benchmark-ul DBP, testul de încărcare, testele și verificarea lor                                                         |
+| Alexandru | Claude Code (model Claude Opus) | Analize, stări, integrare externă, teste, documente                                                                                                                           |
 
 Mod de lucru: agentul propune modificările pe un branch separat; fiecare membru inspectează
-diferențele, rulează testele și comenzile, apoi integrează prin pull request revizuit de un
-coleg.
+diferențele, rulează testele și comenzile, apoi își integrează branch-ul prin pull request.
 
-Reguli comune pentru tot grupul: toți trei am lucrat cu `CLAUDE.md` din repozitoriu, care
-impune zonele fiecăruia (fiecare modifică doar fișierele zonei lui și descrie schimbările
-necesare în fișierele celorlalți), schimbările de schemă și de contract doar prin
-`docs/architecture.md`, nicio parolă sau cheie în cod sau în răspunsuri, și rularea testelor
-înainte ca o sarcină să fie considerată gata. Toți trei am folosit Claude Code. Fiecare student a verificat el însuși ce a produs
-agentul, rulând comenzile și testele (`npm install`, `npm test`, `npm run dev`), și a cerut
+Reguli comune: fiecare modifică doar fișierele zonei lui și descrie schimbările necesare în
+fișierele celorlalți, schimbările de schemă și de contract se fac doar prin
+`docs/architecture.md`, nicio parolă sau cheie nu apare în cod sau în răspunsuri, iar testele se
+rulează înainte ca o sarcină să fie considerată gata. Fiecare student a verificat el însuși ce a
+produs agentul, rulând comenzile și testele (`npm install`, `npm test`, `npm run dev`), și a cerut
 explicații despre cod, ca să poată justifica fiecare parte la susținere.
 
 ## Cazuri tehnice individuale
+
+Fiecare caz urmează aceeași structură: cerința, intervenția agentului, inspecția și verificarea,
+defectul găsit, remedierea, rezultatul și ce am învățat.
 
 ### Catalin: autentificarea trecea toate testele, dar nu ascundea ce conturi există
 
