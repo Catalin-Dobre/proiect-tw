@@ -34,8 +34,9 @@ reflectă.
 | Arhivarea (`archive`)                                       |    nu     |             proprii              |  toate  |
 | Lista utilizatorilor, schimbarea rolului                    |    nu     |                nu                |   da    |
 
-Fără autentificare, orice rută în afară de înregistrare, autentificare și `GET /api/health`
-răspunde 401. Un utilizator autentificat fără drept primește 403. O analiză pe care
+Fără autentificare, orice rută din API în afară de înregistrare, autentificare, deconectare și
+`GET /api/health` răspunde 401; în interfață, vizitatorul este trimis la pagina de login, apoi
+înapoi la pagina cerută. Un utilizator autentificat fără drept primește 403. O analiză pe care
 utilizatorul nu are voie s-o vadă răspunde 404, ca pentru una inexistentă: cine nu o poate
 vedea nu află nici că există.
 
@@ -111,8 +112,8 @@ Toate răspunsurile de eroare folosesc formatul comun din `architecture.md`
 **Criterii de acceptare**
 
 - **F3.1** Orice operație de scriere pe seturi de date sau pe roluri, făcută de un analist → 403.
-- **F3.2** Un set de date creat prin API este gol (`rowCount = 0`). În M2, înregistrările se
-  adaugă doar prin seed.
+- **F3.2** Un set de date creat prin API este gol (`rowCount = 0`). Înregistrările se adaugă doar
+  prin seed.
 - **F3.3** Numele unui set de date este unic → 409 la duplicat.
 - **F3.4** Un set de date cu analize atașate nu se poate șterge → 409. Unul fără analize se
   șterge împreună cu înregistrările lui.
@@ -160,7 +161,7 @@ Toate răspunsurile de eroare folosesc formatul comun din `architecture.md`
   niciodată în clar.
 - **F5.4** La autentificare, un email inexistent și o parolă greșită primesc același răspuns
   (401, același mesaj), ca să nu se poată afla ce conturi există.
-- **F5.5** După prea multe încercări eșuate de autentificare de la aceeași adresă → 429
+- **F5.5** După 10 încercări eșuate de autentificare în 15 minute, de la aceeași adresă → 429
   `RATE_LIMITED`.
 - **F5.6** Sesiunea este un token JWT într-un cookie `httpOnly` (inaccesibil din JavaScript),
   `SameSite=Strict`, `Secure` în producție, cu expirare.
@@ -197,8 +198,10 @@ stateDiagram-v2
   publicate sau arhivate rămân, ca istoricul lor să nu se piardă.
 - Fiecare modificare reușită (editare sau tranziție) crește `version` cu 1. Cererea trebuie să
   trimită versiunea curentă; altfel → 409.
-- Ordinea verificărilor: analiza există și e vizibilă (404) → dreptul (403) → starea (409) →
-  datele (400) → versiunea (409).
+- Ordinea verificărilor la editare: analiza există și e vizibilă (404) → dreptul (403) → starea
+  (409) → datele (400) → versiunea (409).
+- Ordinea verificărilor la o tranziție: analiza există și e vizibilă (404) → forma cererii și
+  acțiunea (400) → dreptul (403) → comentariul (400) → starea (409) → versiunea (409).
 
 ### 4.2 Seturi de date
 
@@ -237,8 +240,15 @@ specificație. Fiecare invariantă are teste automate (vezi `testing.md`).
   intrărilor, verificarea dreptului pe fiecare operație și pe fiecare obiect, interogări
   parametrizate, fără date sensibile în răspunsuri sau loguri. Politica pentru CORS, cookie și
   erori se documentează în `security.md`.
+- **Interfață:** aplicație cu o singură pagină (SPA), utilizabilă și pe ecran de telefon. Paginile
+  care încarcă date arată starea de încărcare, eroarea (cu posibilitatea de a încerca din nou) și
+  lipsa rezultatelor. Paginile de administrare apar doar adminului.
+- **Producție:** serverul livrează și interfața construită, de pe o singură origine. Detaliile sunt
+  în `README.md` și `security.md`.
 - **Erori:** un singur format pentru toate erorile; o eroare neașteptată răspunde 500 fără
   detalii interne.
 - **Volum:** minimum 100.000 de înregistrări generate reproductibil (seed cu valoare fixă).
-- **Performanță:** ipotezele de sarcină și obiectivele de latență sunt în `capacity.md`.
-- **Reproductibilitate:** instalare, migrări, seed, rulare și teste cu comenzile din `README.md`.
+- **Performanță:** ipotezele de sarcină, obiectivele de latență și rezultatele testului de încărcare
+  sunt în `capacity.md`.
+- **Reproductibilitate:** instalare, migrări, seed, rulare, teste și pornire în producție cu
+  comenzile din `README.md`.
